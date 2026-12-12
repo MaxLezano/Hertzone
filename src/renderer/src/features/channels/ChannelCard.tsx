@@ -1,0 +1,141 @@
+import { Pencil } from 'lucide-react'
+import { Avatar } from '@/shared/ui/Avatar'
+import type { PresenceUser } from '@/features/presence/usePresence'
+import { usePersonDrop } from '@/features/presence/personDrag'
+import { COLORS, ICONS, KINDS, VOICE_MODES, channelNumber } from './channelMeta'
+import type { Channel } from './useChannels'
+
+type Props = {
+  channel: Channel
+  index: number
+  occupants: PresenceUser[]
+  current: boolean
+  connecting: boolean
+  canEdit: boolean
+  onJoin: () => void
+  onEdit: () => void
+}
+
+export function ChannelCard({ channel, index, occupants, current, connecting, canEdit, onJoin, onEdit }: Props) {
+  const Icon = ICONS[channel.icon] ?? ICONS['audio-lines']
+  const color = COLORS[channel.color]?.hex ?? COLORS.amber.hex
+  const full = !!channel.user_limit && occupants.length >= channel.user_limit && !current
+  // Con 5 o más, 3 caras + "+N" para que nunca invada la fila de botones.
+  const shown = occupants.length > 4 ? occupants.slice(0, 3) : occupants
+  const isText = channel.type === 'texto'
+  const drop = usePersonDrop(isText || channel.id === 'preview' ? null : channel)
+
+  if (isText) {
+    return (
+      <article
+        className={`ch-card text ${current ? 'current' : ''}`}
+        style={{ ['--ch-color' as string]: color, animationDelay: `${index * 30}ms` }}
+        aria-label={`${channelNumber(index)} ${channel.name}`}
+      >
+        <div className="ch-head">
+          <span className="mono faint">{channelNumber(index)}</span>
+          <span className="ch-kind">
+            <Icon size={12} /> Texto
+          </span>
+          <span className="grow" />
+        </div>
+        <div>
+          <div className="ch-name ellipsis">{channel.name}</div>
+          <div className="ch-desc ellipsis">{channel.description || 'Mensajes, imágenes, videos y links.'}</div>
+        </div>
+        <div className="ch-occupants">
+          <span className="mono faint">Canal de texto</span>
+        </div>
+        <div className="ch-foot">
+          {current ? (
+            <span className="chip live">Abierto</span>
+          ) : (
+            <button className="btn primary sm" onClick={onJoin}>
+              Abrir
+            </button>
+          )}
+          {canEdit && (
+            <button className="btn ghost sm" onClick={onEdit}>
+              <Pencil size={13} /> Editar
+            </button>
+          )}
+        </div>
+      </article>
+    )
+  }
+
+  return (
+    <article
+      className={`ch-card ${current ? 'current' : ''} ${drop.active ? 'drop-ok' : ''} ${drop.over ? 'drop-over' : ''}`}
+      style={{ ['--ch-color' as string]: color, animationDelay: `${index * 30}ms` }}
+      aria-label={`${channelNumber(index)} ${channel.name}`}
+      {...drop.props}
+    >
+      {drop.over && <div className="drop-label">Mover aquí</div>}
+      <div className="ch-head">
+        <span className="mono faint">{channelNumber(index)}</span>
+        <span className="ch-kind">
+          <Icon size={12} /> {KINDS[channel.kind].name}
+        </span>
+        <span className="grow" />
+        {channel.voice_mode !== 'abierto' && <span className="chip">{VOICE_MODES[channel.voice_mode]}</span>}
+        {channel.user_limit && (
+          <span className={`chip ${full ? 'live' : ''}`}>
+            {occupants.length}/{channel.user_limit}
+          </span>
+        )}
+      </div>
+      <div>
+        <div className="ch-name ellipsis">{channel.name}</div>
+        <div className="ch-desc ellipsis">{channel.description || KINDS[channel.kind].hint}</div>
+      </div>
+      <div className="ch-occupants">
+        {occupants.length === 0 ? (
+          <span className="mono faint">Vacío</span>
+        ) : (
+          <>
+            {shown.map((u) => (
+              <Avatar key={u.userId} name={u.name} url={u.avatarUrl} size={26} />
+            ))}
+            {occupants.length > shown.length && <span className="mono faint more">+{occupants.length - shown.length}</span>}
+            {occupants.length <= shown.length && occupants.length === 1 && <span className="small faint more">{occupants[0].name}</span>}
+          </>
+        )}
+      </div>
+      <div className="ch-foot">
+        {current ? (
+          <span className="chip live">Estás aquí</span>
+        ) : connecting ? (
+          <span className="chip accent ch-connecting" role="status">
+            <span className="spinner" /> Conectando
+          </span>
+        ) : (
+          <button className="btn primary sm" onClick={onJoin} disabled={full} data-tip={full ? 'Canal lleno' : undefined}>
+            Entrar
+          </button>
+        )}
+        {canEdit && (
+          <button className="btn ghost sm" onClick={onEdit}>
+            <Pencil size={13} /> Editar
+          </button>
+        )}
+      </div>
+    </article>
+  )
+}
+
+export function ChannelCardSkeleton({ index }: { index: number }) {
+  return (
+    <div className="ch-card skeleton-card" style={{ animationDelay: `${index * 60}ms` }} aria-hidden>
+      <div className="ch-head">
+        <span className="skeleton" style={{ width: 44, height: 12 }} />
+        <span className="skeleton" style={{ width: 64, height: 18, borderRadius: 99 }} />
+      </div>
+      <span className="skeleton" style={{ width: '60%', height: 16 }} />
+      <span className="skeleton" style={{ width: '85%', height: 12 }} />
+      <div className="ch-foot">
+        <span className="skeleton" style={{ width: 70, height: 28 }} />
+      </div>
+    </div>
+  )
+}

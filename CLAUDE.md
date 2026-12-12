@@ -1,0 +1,129 @@
+# Hertzone — guía para Claude
+
+App de escritorio para Windows que reemplaza a Discord en un grupo de amigos de 12 a 15 personas.
+Tiene login con Google, "estaciones" (servidores) con canales de voz y de texto, compartir
+pantalla con el audio de la PC, roles y moderación. Toda la interfaz está en **español rioplatense**.
+
+Repo: https://github.com/MaxLezano/Hertzone (rama `main`).
+
+## Reglas del usuario (obligatorias)
+
+- Respuestas cortas y en español. Una sola pregunta por vez. Nada de menús de opciones si no hay una decisión real.
+- Verificar antes de afirmar o de darle la razón al usuario: mirar el código o la documentación primero.
+- Commits con **conventional commits**, sin "Co-Authored-By" ni ninguna atribución a IA. Hacer commit y push sólo si el usuario lo pide.
+- **Cero emojis** en el código y en la interfaz.
+- Identidad propia, que no se parezca a Discord. Tono serio y adulto, nada infantil.
+- Botones con texto (no sólo iconos), loaders visibles en toda acción que tarde, sin saltos al pasar el mouse, sin bordes recortados.
+- Antes de proponer cambios visuales, pensar el estado de carga, el estado vacío, el error y el movimiento reducido.
+
+## Stack
+
+- Electron 45 + electron-vite 6 + React 19 + TypeScript. Alias `@` apunta a `src/renderer/src`.
+- Supabase (proyecto `vteyivfkmoslmljkvcef`):
+  - Auth con Google (callback local `http://127.0.0.1:47821/callback`, PKCE).
+  - Postgres con RLS; las acciones sensibles son RPCs `security definer`.
+  - Realtime: `postgres_changes` y presencia privada por estación, en el canal `server:<id>`.
+  - Storage: bucket privado `attachments`, con rutas `<server_id>/<channel_id>/<uuid>-<nombre>` y URLs firmadas de 1 h.
+  - Edge Functions: `livekit-token` y `moderation`.
+- LiveKit Cloud (`wss://hertzone-85203w8c.livekit.cloud`) con `livekit-client` y `@livekit/components-react`. En el servidor se usa `npm:livekit-server-sdk@2`.
+- Helper nativo `native/loopback` (C++, WASAPI process loopback excluyendo el árbol de procesos de Hertzone). Comparte el audio de la PC sin las voces de la llamada. Necesita Windows 10 2004 o superior.
+- Fuente Archivo variable (`@fontsource-variable/archivo/wdth.css`). Iconos de `lucide-react`.
+
+## Estructura
+
+```
+src/main/            ventana sin marco (controles propios), OAuth, deep links hertzone://, IPC, helper de audio
+src/preload/         window.hertzone (auth, deepLink, screen, sysAudio, window, shortcuts)
+src/renderer/src/
+  shell/             Shell (orquesta todo), TopBar, Transmitter (barra inferior), WindowControls
+  features/auth      login con Google
+  features/servers   estaciones, invitaciones, roles (roles.ts), secciones de ajustes de la estación
+  features/channels  ChannelMap (mapa con hilos y punto que viaja), ChannelDeck (mapa/lista + tira), ChannelCard, ChannelEditor
+  features/text      canal de texto: TextChannelView, useMessages, messagesApi (subida XHR con progreso), Embeds (YouTube, visor)
+  features/presence  presencia, PeoplePanel (roles, menú por persona), personDrag (arrastrar gente entre canales)
+  features/voice     VoiceSession (Room de LiveKit), VoiceStage/ParticipantTile, compartir pantalla, audio del sistema (worklet)
+  features/settings  ajustes unificados (Tú + Estación), settingsStore (localStorage)
+  features/dev       participantes de prueba (sólo en import.meta.env.DEV)
+  shared/            supabase, errors (errorMessage en español), sound (sintetizador WebAudio), ui
+  styles/            theme, base, components, layout, voice, settings, text
+supabase/migrations  ya están TODAS aplicadas en producción (ver la lista más abajo)
+supabase/functions   livekit-token, moderation
+```
+
+## Comandos
+
+- `npm run dev`: desarrollo (dejarlo corriendo en segundo plano).
+- `npx tsc --noEmit -p tsconfig.json`: chequeo de tipos. Correrlo después de cada cambio.
+- `npx electron-vite build`: build de comprobación.
+- `npm run native`: compila `resources/hz-loopback.exe` (VS Build Tools). `npm run dist` lo hace solo y además genera el instalador.
+- En PowerShell `npx.ps1` está bloqueado: el usuario tiene que usar `npx.cmd`. Desde Bash funciona `npx`.
+- Para reiniciar la app de desarrollo:
+  1. Detener la tarea en segundo plano.
+  2. Matar los `electron.exe` y `node.exe` cuya CommandLine contenga `TRABAJO\Hertzone` y no tenga `--type=`. Hay una sola instancia permitida: si queda una vieja viva, la nueva se cierra al instante.
+  3. Volver a correr `npm run dev`.
+  - Los cambios del renderer se aplican solos (HMR). Los de `src/main`, `src/preload` e `index.html` (CSP) necesitan reiniciar.
+
+## Supabase: cómo operar
+
+- Desplegar una función (se puede hacer sin pedir permiso):
+  `npx -y supabase@3.6.0 functions deploy <fn> --remote=vteyivfkmoslmljkvcef --no-verify-jwt --use-api --yes`
+- Consultas de sólo lectura (sin permiso):
+  `npx -y supabase@3.6.0 db query --remote=vteyivfkmoslmljkvcef --read-only --yes "<sql>"`
+- Aplicar SQL en producción **requiere aprobación explícita del usuario**:
+  `npx -y supabase@3.6.0 db query --remote=vteyivfkmoslmljkvcef --yes -f supabase/migrations/<archivo>.sql`
+  - Envolver cada migración en `begin; ... commit;` y terminar con `notify pgrst, 'reload schema';`.
+- Secrets (sólo en Supabase, jamás en `.env` ni en el cliente): `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`. Las variables `VITE_*` terminan dentro del bundle. No pedir al usuario que pegue secretos en el chat.
+- Trampas conocidas:
+  - En plpgsql, `and` no corta la evaluación: usar `if` anidados.
+  - Con RLS, Realtime manda los DELETE sólo con el id: borrar por id sin filtro.
+  - El cliente selecciona columnas explícitas; si falta una migración, `errorMessage` lo traduce a "La base de datos está desactualizada".
+
+### Migraciones (orden; todas aplicadas)
+
+1. `20261212000000_init`, `20261212010000_servers_invitations`: servidores, miembros, canales, invitaciones, presencia.
+2. `20261212020000_moderation`: vetos, límites anti-spam, vista previa de links públicos.
+3. `20261213000000_channel_roles`: tipo, icono, color, descripción, límite y modo de voz de cada canal; orden.
+4. `20261213010000_fix_enforce_limits`.
+5. `20261213020000_channel_rules`: modo `silencio`, `join_muted`, `quiet`, `allow_camera`, `allow_screen`.
+6. `20261213030000_roles_text`:
+   - Roles `owner`/`admin`/`mod`/`member`, con `role_rank`, `member_rank`, `has_rank`, `can_moderate` y `set_member_role`.
+   - Políticas por rango.
+   - `channels.type` (`voz`|`texto`).
+   - Tabla `messages` (con trigger que fija servidor, autor y fecha y limita a 10 mensajes cada 10 s).
+   - Bucket `attachments` (50 MB por archivo) y sus políticas.
+
+## Reglas de negocio
+
+- **Rangos:** dueño 3 > admin 2 > moderador 1 > miembro 0. Sólo se actúa sobre rangos menores, y sólo se asignan roles por debajo del propio.
+  - **Admin:** canales, invitaciones, link, roles (hasta moderador), expulsar y vetar.
+  - **Moderador:** mover y desconectar de la voz, expulsar miembros, borrar mensajes ajenos.
+  - **Dueño:** además, editar y borrar la estación.
+  - En escenario y "sólo escuchar" hablan los moderadores o más.
+- **Mover a alguien:** `moderation` con la acción `move`, que manda un `sendData` del servidor con el topic `hz-move`. El cliente sólo acepta datos sin participante remitente y se reconecta solo. `disconnect` usa `removeParticipant`.
+- **`livekit-token`:** rechaza canales de texto, aplica `user_limit` (409), modo silencio (sin publicar ni suscribirse) y fuentes permitidas (cámara/pantalla).
+- **Participantes de prueba:** viven en memoria/localStorage (`hertzone.demo.v1`), se mezclan con la gente real en Shell y se mueven, cambian de rol y expulsan localmente. No usar en producción.
+
+## Estado actual (versión inicial terminada)
+
+Funciona:
+- Login.
+- Estaciones públicas y privadas con invitaciones.
+- Mapa de canales con animación de viaje.
+- Lista de canales.
+- Editor de canal con vista previa.
+- Reglas de cada canal.
+- Voz, cámara, pantalla (con calidad según la proporción de la pantalla) y audio de la PC sin las voces de la llamada.
+- Sonidos propios.
+- Roles.
+- Mover gente por menú y arrastrando.
+- Canales de texto con adjuntos, YouTube embebido, visor con zoom y borrado con feedback.
+- Participantes de prueba.
+
+Ideas pendientes (preguntar al usuario la prioridad antes de empezar):
+- Mensajes no leídos y aviso de mensaje nuevo en canales de texto; menciones.
+- Editar mensajes, responder y reacciones.
+- Vista previa de links genéricos (Open Graph), que necesitaría una edge function.
+- Cuotas de Storage: comprimir imágenes antes de subir, limpiar adjuntos viejos, bajar el límite de 50 MB.
+- Probar en la versión empaquetada: el YouTube embebido (Referer `https://com.hertzone.app/` en `src/main/index.ts`; si da Error 153, revisar eso) y el helper de audio.
+- Autoactualización y firma del instalador.
+- Migrar a un LiveKit propio en un VPS cuando haga falta (sólo cambian la URL y las claves).

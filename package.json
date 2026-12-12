@@ -1,0 +1,78 @@
+{
+  "name": "hertzone",
+  "productName": "Hertzone",
+  "version": "0.1.0",
+  "description": "Hertzone - salas de voz para amigos",
+  "main": "./out/main/index.js",
+  "private": true,
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "dist": "npm run native && electron-vite build && electron-builder --win",
+    "icons": "node scripts/generate-icons.mjs",
+    "native": "native\\loopback\\build.cmd"
+  },
+  "build": {
+    "appId": "com.hertzone.app",
+    "productName": "Hertzone",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "out/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
+      },
+      {
+        "from": "resources/hz-loopback.exe",
+        "to": "hz-loopback.exe"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Hertzone",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "protocols": [
+      {
+        "name": "Hertzone",
+        "schemes": [
+          "hertzone"
+        ]
+      }
+    ]
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@livekit/components-react": "^2.9.26",
+    "@supabase/supabase-js": "^2.120.0",
+    "livekit-client": "^2.26.3",
+    "lucide-react": "^1.90.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "png-to-ico": "^3.0.2",
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

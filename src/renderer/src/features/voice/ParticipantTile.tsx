@@ -1,0 +1,211 @@
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { ConnectionQuality, RemoteParticipant, Track, type Participant } from 'livekit-client'
+import {
+  VideoTrack,
+  isTrackReference,
+  useConnectionQualityIndicator,
+  useIsMuted,
+  useIsSpeaking,
+  useParticipantAttributes,
+  type TrackReferenceOrPlaceholder
+} from '@livekit/components-react'
+import { Expand, HeadphoneOff, MicOff, Minimize2, MonitorUp, Pin, Volume2 } from 'lucide-react'
+import { Avatar } from '@/shared/ui/Avatar'
+import { participantVolumes } from './participantVolumes'
+
+type Props = {
+  trackRef: TrackReferenceOrPlaceholder
+  focused?: boolean
+  onToggleFocus?: () => void
+  size?: 'lg' | 'md' | 'sm'
+}
+
+const avatarOf = (p: Participant): string | null => {
+  try {
+    return (JSON.parse(p.metadata || '{}') as { avatarUrl?: string }).avatarUrl ?? null
+  } catch {
+    return null
+  }
+}
+
+function QualityBars({ participant }: { participant: Participant }) {
+  const { quality } = useConnectionQualityIndicator({ participant })
+  const level = quality === ConnectionQuality.Excellent ? 3 : quality === ConnectionQuality.Good ? 2 : quality === ConnectionQuality.Poor ? 1 : 0
+  const label = ['Sin datos', 'Conexión débil', 'Conexión buena', 'Conexión excelente'][level]
+  return (
+    <span className={`quality q${level}`} data-tip={label} aria-label={label} role="img">
+      <i />
+      <i />
+      <i />
+    </span>
+  )
+}
+
+function VolumeControl({ participant }: { participant: RemoteParticipant }) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
+  const [volume, setVolume] = useState(() => participantVolumes.get(participant.identity))
+  const popRef = useRef<HTMLDivElement>(null)
+  const change = (v: number) => {
+    setVolume(v)
+    participant.setVolume(v)
+    participantVolumes.set(participant.identity, v)
+  }
+  useEffect(() => {
+    if (!pos) return
+    const onDown = (e: MouseEvent) => !popRef.current?.contains(e.target as Node) && setPos(null)
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), setPos(null))
+    window.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [pos])
+  const open = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const width = 240
+    setPos(pos ? null : { top: r.bottom + 6, left: Math.max(8, Math.min(window.innerWidth - width - 8, r.right - width)) })
+  }
+  return (
+    <>
+      <button className="btn sm" onMouseDown={(e) => pos && e.stopPropagation()} onClick={open} aria-expanded={!!pos}>
+        <Volume2 size={14} /> {Math.round(volume * 100)}%
+      </button>
+      {pos &&
+        createPortal(
+          <div ref={popRef} className="volume-pop" style={pos} onDoubleClick={(e) => e.stopPropagation()} role="dialog" aria-label={`Volumen de ${participant.name || participant.identity}`}>
+            <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+              <span className="label">Volumen para ti</span>
+              <span className="small mono">{Math.round(volume * 100)}%</span>
+            </div>
+            <input type="range" min={0} max={1} step={0.01} value={volume} autoFocus aria-label="Volumen" onChange={(e) => change(Number(e.target.value))} />
+            <button className="btn ghost sm block" style={{ marginTop: 8 }} onClick={() => change(volume > 0 ? 0 : 1)}>
+              {volume > 0 ? 'Silenciar para mí' : 'Restaurar volumen'}
+            </button>
+          </div>,
+          document.body
+        )}
+    </>
+  )
+}
+
+export function VoiceWave({ on }: { on: boolean }) {
+  return (
+    <span className={`wave ${on ? 'on' : ''}`} aria-hidden>
+      <i /><i /><i /><i />
+    </span>
+  )
+}
+
+export function ParticipantTile({ trackRef, focused, onToggleFocus, size = 'md' }: Props) {
+  const p = trackRef.participant
+  const isScreen = trackRef.source === Track.Source.ScreenShare
+  const speaking = useIsSpeaking(p)
+  const micMuted = useIsMuted({
+    participant: p,
+    source: Track.Source.Microphone,
+    publication: p.getTrackPublication(Track.Source.Microphone)
+  })
+  const { attributes } = useParticipantAttributes({ participant: p })
+  const deafened = attributes?.deafened === '1'
+  const ref = useRef<HTMLDivElement>(null)
+
+  const hasVideo = isTrackReference(trackRef) && !trackRef.publication.isMuted
+  const name = p.name || p.identity
+  const avatarSize = size === 'lg' ? 112 : size === 'sm' ? 48 : 80
+
+  // La propia pantalla compartida se muestra como vista previa chica: verla grande o en
+  // pantalla completa genera el efecto espejo infinito (la pantalla se muestra a sí misma).
+  const isOwnScreen = isScreen && p.isLocal
+  const canFullscreen = hasVideo && !isOwnScreen
+  const [fullscreen, setFullscreen] = useState(false)
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement === ref.current)
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void ref.current?.requestFullscreen().catch(() => undefined)
+  }
+
+  return (
+    <div
+      ref={ref}
+      className={`tile ${isScreen ? 'screen' : ''} ${speaking && !isScreen ? 'speaking' : ''}`}
+      onDoubleClick={canFullscreen ? toggleFullscreen : onToggleFocus}
+    >
+      {isOwnScreen && hasVideo ? (
+        <div className="self-share">
+          <div className="self-share-preview">
+            <VideoTrack trackRef={trackRef} />
+          </div>
+          <div className="self-share-text">
+            <strong>Estás compartiendo tu pantalla</strong>
+            <span>Así la ven los demás. La vista previa es chica para evitar el efecto espejo.</span>
+          </div>
+        </div>
+      ) : hasVideo ? (
+        <VideoTrack trackRef={trackRef} />
+      ) : (
+        <div className="tile-avatar">
+          <Avatar name={name} url={avatarOf(p)} size={avatarSize} />
+        </div>
+      )}
+
+      <div className="tile-plate">
+        {isScreen ? <MonitorUp size={14} /> : <VoiceWave on={speaking && !micMuted} />}
+        <span className="ellipsis">{isScreen ? `Pantalla de ${name}` : name}</span>
+        {!isScreen && micMuted && <MicOff size={14} className="off" aria-label="Micrófono apagado" />}
+        {!isScreen && deafened && <HeadphoneOff size={14} className="off" aria-label="Ensordecido" />}
+        {!isScreen && <QualityBars participant={p} />}
+      </div>
+
+      <div className="tile-actions">
+        {!isScreen && p instanceof RemoteParticipant && <VolumeControl participant={p} />}
+        {onToggleFocus && (
+          <button className="btn sm" onClick={onToggleFocus}>
+            {focused ? <Minimize2 size={14} /> : <Pin size={14} />} {focused ? 'Cuadrícula' : 'Enfocar'}
+          </button>
+        )}
+        {canFullscreen && (
+          <button className="btn sm" onClick={toggleFullscreen}>
+            {fullscreen ? <Minimize2 size={14} /> : <Expand size={14} />} {fullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Tarjeta de un participante de prueba (sólo desarrollo): habla de a ratos, sin audio real. */
+export function DemoTile({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
+  const [speaking, setSpeaking] = useState(false)
+  const [muted] = useState(() => Math.random() < 0.2)
+  useEffect(() => {
+    if (muted) return
+    let timer: ReturnType<typeof setTimeout>
+    const tick = () => {
+      setSpeaking((s) => Math.random() < (s ? 0.55 : 0.18))
+      timer = setTimeout(tick, 500 + Math.random() * 1500)
+    }
+    timer = setTimeout(tick, Math.random() * 1500)
+    return () => clearTimeout(timer)
+  }, [muted])
+  const avatarSize = size === 'lg' ? 112 : size === 'sm' ? 48 : 80
+  return (
+    <div className={`tile demo ${speaking ? 'speaking' : ''}`}>
+      <div className="tile-avatar">
+        <Avatar name={name} url={null} size={avatarSize} />
+      </div>
+      <div className="tile-plate">
+        <VoiceWave on={speaking} />
+        <span className="ellipsis">{name}</span>
+        {muted && <MicOff size={14} className="off" aria-label="Micrófono apagado" />}
+        <span className="chip demo-chip">Prueba</span>
+      </div>
+    </div>
+  )
+}

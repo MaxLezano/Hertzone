@@ -1,0 +1,12 @@
+node_modules
+out
+release
+.env
+.env.*
+!.env.example
+
+# binario compilado desde native/loopback (npm run native)
+resources/
+
+# estado local de la CLI de Supabase
+supabase/.temp/
