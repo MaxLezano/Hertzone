@@ -126,7 +126,9 @@ Funciona:
 - Cuotas de Storage: las imágenes JPEG/PNG/BMP de más de 400 KB se pasan a WebP (máx. 2560 px, sin metadatos) antes de subir; límite de 25 MB por archivo (las imágenes más grandes se aceptan si al comprimirlas entran). `storage-cleanup` corre a diario (como mucho cada 12 h, sin sesión): borra adjuntos de más de 90 días y huérfanos de más de 1 día por la API de Storage (SQL no puede borrar en `storage.objects`) y marca `expired: true` en el mensaje, que muestra "Vencido".
 - Vista previa de links genéricos (Open Graph): `link-preview` (sólo con sesión, 512 KB y 6 s como máximo, bloquea IPs privadas y redirecciones a ellas) y `LinkEmbed` en `Embeds.tsx` (esqueleto mientras carga; si el sitio no da título ni descripción, no se muestra nada).
 
+- Versión empaquetada probada (2026-12-12, `npx electron-builder --win --dir` y CDP con `--remote-debugging-port`): el YouTube embebido carga desde `file://` gracias al Referer de `src/main/index.ts` (sin Error 153), `hz-loopback.exe` se encuentra en `resources/`, entrega audio y sale solo al detenerlo, y el worklet se carga como archivo propio sin chocar con la CSP.
+  - Para probar la empaquetada con la de desarrollo abierta: `release/win-unpacked/Hertzone.exe --user-data-dir=<carpeta temporal>` (evita el bloqueo de instancia única).
+
 Ideas pendientes (preguntar al usuario la prioridad antes de empezar):
-- Probar en la versión empaquetada: el YouTube embebido (Referer `https://com.hertzone.app/` en `src/main/index.ts`; si da Error 153, revisar eso) y el helper de audio.
 - Autoactualización y firma del instalador.
 - Migrar a un LiveKit propio en un VPS cuando haga falta (sólo cambian la URL y las claves).
