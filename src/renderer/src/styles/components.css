@@ -11,7 +11,8 @@
 .btn:disabled { opacity: 0.45; }
 .btn.sm { height: 1.875rem; padding: 0 0.625rem; font-size: 0.75rem; border-radius: var(--r-sm); }
 .btn.lg { height: 2.75rem; padding: 0 1.25rem; font-size: 0.875rem; }
-.btn.block { width: 100%; }
+/* display explícito: la utilidad .block (display: block) de settings.css se carga después y rompía el flex. */
+.btn.block { display: flex; width: 100%; }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, white); border-color: transparent; }
 .btn.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
