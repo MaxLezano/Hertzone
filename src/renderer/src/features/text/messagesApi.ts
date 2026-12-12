@@ -9,6 +9,8 @@ export type Attachment = {
   mime: string
   width?: number
   height?: number
+  /** La limpieza diaria lo borró (más de 90 días). */
+  expired?: boolean
 }
 
 export type Message = {
@@ -31,7 +33,10 @@ export type Message = {
 export type ReactionKind = 'mas_uno' | 'corazon' | 'risa' | 'fuego' | 'visto' | 'listo' | 'duda'
 export type Reaction = { user_id: string; kind: ReactionKind }
 
-export const MAX_FILE_BYTES = 50 * 1024 * 1024
+export const MAX_FILE_MB = 25
+export const MAX_FILE_BYTES = MAX_FILE_MB * 1024 * 1024
+/** Días que se guardan los adjuntos antes de que la limpieza diaria los borre. */
+export const ATTACHMENT_DAYS = 90
 export const MAX_FILES = 10
 export const MAX_BODY = 4000
 const BUCKET = 'attachments'
@@ -50,6 +55,49 @@ export const formatBytes = (n: number) =>
 
 const safeName = (name: string) =>
   name.normalize('NFKD').replace(/[^\w.-]+/g, '_').replace(/_+/g, '_').slice(-80) || 'archivo'
+
+// ─── Compresión de imágenes ────────────────────────────────────────────────
+
+/** Formatos que se recodifican. GIF y WebP quedan como están (pueden ser animados). */
+const COMPRESSIBLE = new Set(['image/jpeg', 'image/png', 'image/bmp'])
+const MAX_SIDE = 2560
+const MIN_BYTES = 400 * 1024
+
+/** Se puede adjuntar aunque pase el límite: se comprime antes de subir. */
+export const isCompressible = (file: File) => COMPRESSIBLE.has(file.type)
+
+/**
+ * Reduce a 2560 px de lado y pasa a WebP. Respeta la orientación de la foto y
+ * descarta los metadatos (ubicación incluida). Si no gana espacio, sube el original.
+ */
+export async function compressImage(file: File): Promise<File> {
+  if (!isCompressible(file) || file.size < MIN_BYTES) return file
+  let bmp: ImageBitmap
+  try {
+    bmp = await createImageBitmap(file)
+  } catch {
+    return file
+  }
+  try {
+    const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
+    const w = Math.max(1, Math.round(bmp.width * scale))
+    const h = Math.max(1, Math.round(bmp.height * scale))
+    const canvas = new OffscreenCanvas(w, h)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return file
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(bmp, 0, 0, w, h)
+    // Las capturas (PNG) llevan texto: un poco más de calidad para que se lea nítido.
+    const blob = await canvas.convertToBlob({ type: 'image/webp', quality: file.type === 'image/png' ? 0.9 : 0.85 })
+    if (blob.type !== 'image/webp' || blob.size >= file.size * 0.9) return file
+    const name = `${file.name.replace(/\.[^.]+$/, '') || 'imagen'}.webp`
+    return new File([blob], name, { type: 'image/webp', lastModified: file.lastModified })
+  } catch {
+    return file
+  } finally {
+    bmp.close()
+  }
+}
 
 /** Dimensiones de una imagen o video local, para reservar espacio y evitar saltos al cargar. */
 async function measure(file: File): Promise<{ width?: number; height?: number }> {
@@ -81,11 +129,12 @@ async function measure(file: File): Promise<{ width?: number; height?: number }>
 export async function uploadAttachment(
   serverId: string,
   channelId: string,
-  file: File,
+  original: File,
   onProgress: (fraction: number) => void,
   signal?: AbortSignal
 ): Promise<Attachment> {
-  if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} supera los 50 MB`)
+  const file = await compressImage(original)
+  if (file.size > MAX_FILE_BYTES) throw new Error(`${original.name} supera los ${MAX_FILE_MB} MB`)
   const { data } = await supabase.auth.getSession()
   const token = data.session?.access_token
   if (!token) throw new Error('Sesión vencida, vuelve a iniciar sesión')

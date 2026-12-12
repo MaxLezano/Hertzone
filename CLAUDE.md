@@ -24,7 +24,7 @@ Repo: https://github.com/MaxLezano/Hertzone (rama `main`).
   - Postgres con RLS; las acciones sensibles son RPCs `security definer`.
   - Realtime: `postgres_changes` y presencia privada por estación, en el canal `server:<id>`.
   - Storage: bucket privado `attachments`, con rutas `<server_id>/<channel_id>/<uuid>-<nombre>` y URLs firmadas de 1 h.
-  - Edge Functions: `livekit-token`, `moderation` y `link-preview`.
+  - Edge Functions: `livekit-token`, `moderation`, `link-preview` y `storage-cleanup` (la llama pg_cron).
 - LiveKit Cloud (`wss://hertzone-85203w8c.livekit.cloud`) con `livekit-client` y `@livekit/components-react`. En el servidor se usa `npm:livekit-server-sdk@2`.
 - Helper nativo `native/loopback` (C++, WASAPI process loopback excluyendo el árbol de procesos de Hertzone). Comparte el audio de la PC sin las voces de la llamada. Necesita Windows 10 2004 o superior.
 - Fuente Archivo variable (`@fontsource-variable/archivo/wdth.css`). Iconos de `lucide-react`.
@@ -47,7 +47,7 @@ src/renderer/src/
   shared/            supabase, errors (errorMessage en español), sound (sintetizador WebAudio), ui
   styles/            theme, base, components, layout, voice, settings, text
 supabase/migrations  ya están TODAS aplicadas en producción (ver la lista más abajo)
-supabase/functions   livekit-token, moderation, link-preview
+supabase/functions   livekit-token, moderation, link-preview, storage-cleanup
 ```
 
 ## Comandos
@@ -90,9 +90,10 @@ supabase/functions   livekit-token, moderation, link-preview
    - Políticas por rango.
    - `channels.type` (`voz`|`texto`).
    - Tabla `messages` (con trigger que fija servidor, autor y fecha y limita a 10 mensajes cada 10 s).
-   - Bucket `attachments` (50 MB por archivo) y sus políticas.
+   - Bucket `attachments` (50 MB por archivo; luego 25 MB) y sus políticas.
 7. `20261214000000_unread_mentions`: `messages.mentions`/`mention_all` (los fija el trigger desde `<@uuid>` y `<@todos>`, este último sólo moderadores+), tabla `channel_reads`, RPCs `mark_channel_read` y `unread_summary`.
 8. `20261215000000_edit_reply_reactions`: `messages.edited_at`/`reply_to` (el autor citado cuenta como mención), `extract_mentions`, RPC `edit_message` (sólo el autor), tabla `message_reactions` (tipos fijos `mas_uno`, `corazon`, `risa`, `fuego`, `listo`, `visto`, `duda`; 20 cada 10 s) en Realtime.
+9. `20261216000000_storage_quotas`: bucket `attachments` a 25 MB, índice GIN en `messages.attachments`, tabla `maintenance_runs` + `claim_maintenance`, `attachments_to_purge` y `mark_attachments_expired` (sólo `service_role`), pg_cron + pg_net con el job `hertzone-storage-cleanup` (04:17 UTC).
 
 ## Reglas de negocio
 
@@ -122,10 +123,10 @@ Funciona:
 - Participantes de prueba.
 - No leídos por canal y por estación, línea de "Nuevos", menciones con autocompletado (@ y @todos), aviso con sonido, toast y parpadeo de la barra de tareas.
 - Editar mensajes (flecha arriba edita el último), responder con cita y salto al original, reacciones con iconos propios.
+- Cuotas de Storage: las imágenes JPEG/PNG/BMP de más de 400 KB se pasan a WebP (máx. 2560 px, sin metadatos) antes de subir; límite de 25 MB por archivo (las imágenes más grandes se aceptan si al comprimirlas entran). `storage-cleanup` corre a diario (como mucho cada 12 h, sin sesión): borra adjuntos de más de 90 días y huérfanos de más de 1 día por la API de Storage (SQL no puede borrar en `storage.objects`) y marca `expired: true` en el mensaje, que muestra "Vencido".
 - Vista previa de links genéricos (Open Graph): `link-preview` (sólo con sesión, 512 KB y 6 s como máximo, bloquea IPs privadas y redirecciones a ellas) y `LinkEmbed` en `Embeds.tsx` (esqueleto mientras carga; si el sitio no da título ni descripción, no se muestra nada).
 
 Ideas pendientes (preguntar al usuario la prioridad antes de empezar):
-- Cuotas de Storage: comprimir imágenes antes de subir, limpiar adjuntos viejos, bajar el límite de 50 MB.
 - Probar en la versión empaquetada: el YouTube embebido (Referer `https://com.hertzone.app/` en `src/main/index.ts`; si da Error 153, revisar eso) y el helper de audio.
 - Autoactualización y firma del instalador.
 - Migrar a un LiveKit propio en un VPS cuando haga falta (sólo cambian la URL y las claves).

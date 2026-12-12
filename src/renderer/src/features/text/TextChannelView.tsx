@@ -15,7 +15,7 @@ import { useMessages } from './useMessages'
 import { encodeMentions, mentionQuery, normalize, plainBody, splitMentions, type MentionTarget } from './mentions'
 import { ReactionBar, ReactionPicker } from './Reactions'
 import {
-  MAX_BODY, MAX_FILES, MAX_FILE_BYTES, formatBytes, kindOf, messagesApi, signedUrl, uploadAttachment,
+  ATTACHMENT_DAYS, MAX_BODY, MAX_FILES, MAX_FILE_BYTES, MAX_FILE_MB, formatBytes, isCompressible, kindOf, messagesApi, signedUrl, uploadAttachment,
   type Attachment, type Message, type ReactionKind
 } from './messagesApi'
 
@@ -84,10 +84,11 @@ function RichBody({ body, nameOf, meId }: { body: string; nameOf: (id: string) =
 
 // ─── Adjuntos ────────────────────────────────────────────────────────────────
 
-function useSigned(path: string) {
+function useSigned(path: string | null) {
   const [url, setUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   useEffect(() => {
+    if (!path) return
     let alive = true
     void signedUrl(path).then((u) => alive && (u ? setUrl(u) : setFailed(true)))
     return () => {
@@ -111,7 +112,8 @@ const boxStyle = (a: Attachment, max = 360): React.CSSProperties => {
 
 function AttachmentView({ a, onZoom }: { a: Attachment; onZoom: (z: Zoom) => void }) {
   const kind = kindOf(a.mime)
-  const { url, failed } = useSigned(a.path)
+  const { url, failed } = useSigned(a.expired ? null : a.path)
+  if (a.expired) return <FileChip a={a} note={`Vencido: los adjuntos se guardan ${ATTACHMENT_DAYS} días`} />
   if (failed) return <FileChip a={a} note="No disponible" />
   if (kind === 'image')
     return (
@@ -397,9 +399,11 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
 
   const addFiles = (files: FileList | File[]) => {
     const incoming = [...files]
-    const tooBig = incoming.filter((f) => f.size > MAX_FILE_BYTES)
-    if (tooBig.length) toast(`${tooBig.map((f) => f.name).join(', ')}: el máximo es 50 MB por archivo`, 'error')
-    const ok = incoming.filter((f) => f.size <= MAX_FILE_BYTES)
+    // Las imágenes grandes se comprimen al enviar: recién ahí se sabe si entran.
+    const fits = (f: File) => f.size <= MAX_FILE_BYTES || isCompressible(f)
+    const tooBig = incoming.filter((f) => !fits(f))
+    if (tooBig.length) toast(`${tooBig.map((f) => f.name).join(', ')}: el máximo es ${MAX_FILE_MB} MB por archivo`, 'error')
+    const ok = incoming.filter(fits)
     setDrafts((list) => {
       const room = MAX_FILES - list.length
       if (ok.length > room) toast(`Máximo ${MAX_FILES} archivos por mensaje`, 'info')
@@ -810,7 +814,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
             }}
           />
           <button className="btn primary sm" disabled={sending || (!text.trim() && drafts.length === 0)}>
-            {sending ? <span className="spinner" /> : <Send size={14} />} {uploading ? `Subiendo ${Math.round((done / Math.max(1, total)) * 100)}%` : 'Enviar'}
+            {sending ? <span className="spinner" /> : <Send size={14} />} {uploading ? (done > 0 ? `Subiendo ${Math.round((done / Math.max(1, total)) * 100)}%` : 'Preparando') : 'Enviar'}
           </button>
         </div>
         <div className="composer-hint faint tiny">
