@@ -135,7 +135,8 @@ Funciona:
   - Sólo en la versión empaquetada. Busca a los 15 s de abrir y cada 4 h, descarga sola (paquete diferencial con `.blockmap`) y se instala al cerrar la app.
   - Con la descarga lista aparece "Actualizar a X" en la barra superior (si estás en llamada pide confirmación); instala en silencio y reabre la app.
   - Ajustes > Acerca de muestra la versión real, el estado, el progreso y "Buscar actualizaciones".
-  - Probado empaquetado (2026-12-12): sin releases muestra "Todavía no hay versiones publicadas.". `app-update.yml` sólo se genera con el target NSIS, no con `--dir`.
+  - Probado empaquetado (2026-12-12): sin releases muestra "Todavía no hay versiones publicadas.".
+  - Primera release publicada: `v0.1.0` (2026-12-12), instalada en la PC del usuario en `%LOCALAPPDATA%\Programs\Hertzone`. Las copias anteriores no tenían actualizador; desde esta, las siguientes llegan solas. `app-update.yml` sólo se genera con el target NSIS, no con `--dir`.
 - Firma del instalador: lista pero sin certificado. Si se definen `CSC_LINK` (ruta o base64 del `.pfx`) y `CSC_KEY_PASSWORD`, electron-builder firma con SHA-256 y sello de tiempo de DigiCert. Sin firma, SmartScreen avisa al instalar. Al firmar, agregar `win.publisherName` para que el updater verifique la firma de las actualizaciones (no antes: rechazaría las versiones sin firmar).
 
 Ideas pendientes (preguntar al usuario la prioridad antes de empezar):
