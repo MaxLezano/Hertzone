@@ -4,6 +4,7 @@ import type { PresenceUser } from '@/features/presence/usePresence'
 import { usePersonDrop } from '@/features/presence/personDrag'
 import { COLORS, ICONS, KINDS, VOICE_MODES, channelNumber } from './channelMeta'
 import type { Channel } from './useChannels'
+import type { UnreadCount } from '@/features/text/useUnread'
 
 type Props = {
   channel: Channel
@@ -14,9 +15,10 @@ type Props = {
   canEdit: boolean
   onJoin: () => void
   onEdit: () => void
+  unread?: UnreadCount
 }
 
-export function ChannelCard({ channel, index, occupants, current, connecting, canEdit, onJoin, onEdit }: Props) {
+export function ChannelCard({ channel, index, occupants, current, connecting, canEdit, onJoin, onEdit, unread }: Props) {
   const Icon = ICONS[channel.icon] ?? ICONS['audio-lines']
   const color = COLORS[channel.color]?.hex ?? COLORS.amber.hex
   const full = !!channel.user_limit && occupants.length >= channel.user_limit && !current
@@ -28,7 +30,7 @@ export function ChannelCard({ channel, index, occupants, current, connecting, ca
   if (isText) {
     return (
       <article
-        className={`ch-card text ${current ? 'current' : ''}`}
+        className={`ch-card text ${current ? 'current' : ''} ${unread?.unread ? 'has-unread' : ''}`}
         style={{ ['--ch-color' as string]: color, animationDelay: `${index * 30}ms` }}
         aria-label={`${channelNumber(index)} ${channel.name}`}
       >
@@ -38,6 +40,7 @@ export function ChannelCard({ channel, index, occupants, current, connecting, ca
             <Icon size={12} /> Texto
           </span>
           <span className="grow" />
+          <UnreadBadges unread={unread} />
         </div>
         <div>
           <div className="ch-name ellipsis">{channel.name}</div>
@@ -121,6 +124,24 @@ export function ChannelCard({ channel, index, occupants, current, connecting, ca
         )}
       </div>
     </article>
+  )
+}
+
+/** Menciones (con @) y mensajes sin leer de un canal de texto. */
+export function UnreadBadges({ unread, compact }: { unread?: UnreadCount; compact?: boolean }) {
+  if (!unread?.unread) return null
+  const n = (x: number) => (x > 99 ? '99+' : String(x))
+  return (
+    <>
+      {unread.mentions > 0 && (
+        <span className="mention-badge" aria-label={`${unread.mentions} ${unread.mentions === 1 ? 'mención' : 'menciones'}`}>
+          @{n(unread.mentions)}
+        </span>
+      )}
+      <span className="unread-badge" aria-label={`${unread.unread} sin leer`}>
+        {compact ? n(unread.unread) : `${n(unread.unread)} ${unread.unread === 1 ? 'nuevo' : 'nuevos'}`}
+      </span>
+    </>
   )
 }
 

@@ -22,6 +22,7 @@ const api = {
     toggleMaximize: (): Promise<boolean> => ipcRenderer.invoke('window:toggle-maximize'),
     close: (): Promise<void> => ipcRenderer.invoke('window:close'),
     isMaximized: (): Promise<boolean> => ipcRenderer.invoke('window:is-maximized'),
+    flash: (): Promise<void> => ipcRenderer.invoke('window:flash'),
     onMaximized: (cb: (maximized: boolean) => void) => listen('window:maximized', cb)
   },
   auth: {

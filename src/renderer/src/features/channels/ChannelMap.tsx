@@ -6,6 +6,7 @@ import type { PresenceUser } from '@/features/presence/usePresence'
 import { ChannelCard } from './ChannelCard'
 import { COLORS } from './channelMeta'
 import type { Channel } from './useChannels'
+import type { UnreadCount } from '@/features/text/useUnread'
 
 type Pt = { x: number; y: number }
 type Rect = { x: number; y: number; w: number; h: number }
@@ -130,6 +131,7 @@ type Props = {
   onJoin: (c: Channel) => void
   onEdit: (c: Channel) => void
   onTravelEnd: () => void
+  unread: (channelId: string) => UnreadCount
 }
 
 export function ChannelMap(p: Props) {
@@ -393,6 +395,7 @@ export function ChannelMap(p: Props) {
       canEdit={p.isOwner}
       onJoin={() => join(c)}
       onEdit={() => p.onEdit(c)}
+      unread={c.type === 'texto' ? p.unread(c.id) : undefined}
     />
   )
 

@@ -19,6 +19,8 @@ import { usePresence, type Me } from '@/features/presence/usePresence'
 import { PeoplePanel, type PersonActions } from '@/features/presence/PeoplePanel'
 import { PersonDropProvider } from '@/features/presence/personDrag'
 import { TextChannelView } from '@/features/text/TextChannelView'
+import { useUnread } from '@/features/text/useUnread'
+import type { Message } from '@/features/text/messagesApi'
 import { demoPeople, demoStore, isDemoId, useDemo } from '@/features/dev/demo'
 import { permsFor, rankOf } from '@/features/servers/roles'
 import { useVoice } from '@/features/voice/VoiceSession'
@@ -86,6 +88,30 @@ export function Shell({ session }: { session: Session }) {
   const [dialog, setDialog] = useState<Dialog>(null)
   const [editor, setEditor] = useState<EditorState>(null)
   const [callView, setCallView] = useState<'stage' | 'map'>('stage')
+
+  // No leídos y menciones de todas mis estaciones.
+  const mentionCtx = useRef({ servers, channels, selectedId: selected?.id ?? null, members: realMembers })
+  mentionCtx.current = { servers, channels, selectedId: selected?.id ?? null, members: realMembers }
+  const onMention = useCallback(
+    (m: Message) => {
+      const ctx = mentionCtx.current
+      const station = ctx.servers.find((s) => s.id === m.server_id)?.name
+      const here = ctx.selectedId === m.server_id
+      const channel = here ? ctx.channels.find((c) => c.id === m.channel_id)?.name : undefined
+      const author = here ? ctx.members?.find((x) => x.user_id === m.author_id)?.display_name : undefined
+      const where = [channel, station].filter(Boolean).join(' · ')
+      void playSound('notify')
+      void window.hertzone.window.flash()
+      toast(`${author ?? 'Alguien'} te mencionó${where ? ` en ${where}` : ''}`, 'info')
+    },
+    [toast]
+  )
+  const unread = useUnread({
+    userId: me.userId,
+    activeId: openText?.id ?? null,
+    serversKey: servers.map((s) => s.id).join(','),
+    onMention
+  })
 
   const voiceServerId = voice.channel?.server_id ?? null
   const presence = usePresence(
@@ -328,6 +354,7 @@ export function Shell({ session }: { session: Session }) {
           me={me}
           members={members}
           canModerate={perms.deleteMessages}
+          unreadSince={unread.since}
           onBack={() => setOpenTextId(null)}
         />
       </>
@@ -343,6 +370,7 @@ export function Shell({ session }: { session: Session }) {
           openId={openTextId}
           connectingId={connectingId}
           onJoin={(c) => (c.type === 'texto' ? setOpenTextId(c.id) : void voice.join(c))}
+          unread={unread.forChannel}
         />
         <div className="stage">
           <VoiceStage demo={demoInCall} />
@@ -374,6 +402,7 @@ export function Shell({ session }: { session: Session }) {
           onTravelEnd={() => setTravelDone(true)}
           onEdit={(c) => setEditor({ channel: c })}
           onCreate={() => setEditor({ channel: null })}
+          unread={unread.forChannel}
         />
       </>
     )
@@ -400,6 +429,7 @@ export function Shell({ session }: { session: Session }) {
             selected={selected}
             voiceServerId={voiceServerId}
             pendingInvites={invitations.length}
+            unread={unread.byServer}
             onSelect={setSelectedId}
             onCreate={() => setDialog({ kind: 'create' })}
             onJoin={() => setDialog({ kind: 'join' })}

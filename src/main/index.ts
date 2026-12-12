@@ -93,6 +93,7 @@ function createWindow(): void {
   const sendMaximized = () => mainWindow?.webContents.send('window:maximized', mainWindow.isMaximized())
   mainWindow.on('maximize', sendMaximized)
   mainWindow.on('unmaximize', sendMaximized)
+  mainWindow.on('focus', () => mainWindow?.flashFrame(false))
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
@@ -151,6 +152,10 @@ function registerIpc(): void {
   })
   handle('window:close', () => mainWindow?.close())
   handle('window:is-maximized', () => mainWindow?.isMaximized() ?? false)
+  // Aviso en la barra de tareas (menciones) sólo si la ventana no está al frente.
+  handle('window:flash', () => {
+    if (mainWindow && !mainWindow.isFocused()) mainWindow.flashFrame(true)
+  })
   handle('auth:open', async (url: string) => {
     if (typeof url !== 'string' || !url.startsWith('https://')) throw new Error('URL de login inválida')
     const { ready, code } = startOAuthCallbackServer()

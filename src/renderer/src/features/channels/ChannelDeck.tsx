@@ -4,9 +4,10 @@ import { ChannelMap } from './ChannelMap'
 import { usePersonDrop } from '@/features/presence/personDrag'
 import { EmptyState } from '@/shared/ui/Skeleton'
 import type { PresenceUser } from '@/features/presence/usePresence'
-import { ChannelCard, ChannelCardSkeleton } from './ChannelCard'
+import { ChannelCard, ChannelCardSkeleton, UnreadBadges } from './ChannelCard'
 import { COLORS, channelNumber } from './channelMeta'
 import type { Channel } from './useChannels'
+import type { UnreadCount } from '@/features/text/useUnread'
 
 type DeckProps = {
   serverId: string
@@ -24,6 +25,7 @@ type DeckProps = {
   onCreate: () => void
   /** Se llama cuando termina la animación de conexión (inmediato en la vista de lista). */
   onTravelEnd: () => void
+  unread: (channelId: string) => UnreadCount
 }
 
 /** Vista principal en reposo: canales como tarjetas. */
@@ -80,6 +82,7 @@ export function ChannelDeck(p: DeckProps) {
           openId={p.openId}
           connectingId={p.connectingId}
           isOwner={p.isOwner}
+          unread={p.unread}
           onJoin={p.onJoin}
           onEdit={p.onEdit}
         />
@@ -96,6 +99,7 @@ export function ChannelDeck(p: DeckProps) {
               canEdit={p.isOwner}
               onJoin={() => (p.onJoin(c), c.type !== 'texto' && p.onTravelEnd())}
               onEdit={() => p.onEdit(c)}
+              unread={c.type === 'texto' ? p.unread(c.id) : undefined}
             />
           ))}
         </div>
@@ -111,6 +115,7 @@ type StripProps = {
   openId?: string | null
   connectingId: string | null
   onJoin: (c: Channel) => void
+  unread: (channelId: string) => UnreadCount
 }
 
 /** En llamada: tira compacta de presets para saltar de canal. */
@@ -141,7 +146,13 @@ function Preset({ c, i, p }: { c: Channel; i: number; p: StripProps }) {
       {isText && <Hash size={12} className="faint" />}
       {c.name}
       {p.connectingId === c.id && <span className="spinner" />}
-      {current ? <span className="on-air">{isText ? 'Abierto' : 'Aquí'}</span> : n > 0 && <span className="mono n">{n}</span>}
+      {current ? (
+        <span className="on-air">{isText ? 'Abierto' : 'Aquí'}</span>
+      ) : isText ? (
+        <UnreadBadges unread={p.unread(c.id)} compact />
+      ) : (
+        n > 0 && <span className="mono n">{n}</span>
+      )}
     </button>
   )
 }

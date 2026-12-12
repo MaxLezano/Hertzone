@@ -4,6 +4,8 @@ import { Menu } from '@/shared/ui/Menu'
 import { StationMark } from '@/shared/ui/Avatar'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import type { Server } from './serverApi'
+import type { UnreadCount } from '@/features/text/useUnread'
+import { UnreadBadges } from '@/features/channels/ChannelCard'
 
 type Props = {
   servers: Server[]
@@ -11,6 +13,7 @@ type Props = {
   selected: Server | null
   voiceServerId: string | null
   pendingInvites: number
+  unread: Record<string, UnreadCount>
   onSelect: (id: string) => void
   onCreate: () => void
   onJoin: () => void
@@ -34,6 +37,11 @@ export function StationSwitcher(p: Props) {
 
   if (!p.loaded) return <Skeleton w={160} h={36} r={10} />
 
+  // En el botón sólo se avisa lo de las otras estaciones: lo de la actual ya se ve en los canales.
+  const others = p.servers.filter((s) => s.id !== p.selected?.id).map((s) => p.unread[s.id])
+  const otherMentions = others.reduce((n, u) => n + (u?.mentions ?? 0), 0)
+  const otherUnread = others.some((u) => u?.unread)
+
   return (
     <Menu
       placement="down-left"
@@ -43,6 +51,11 @@ export function StationSwitcher(p: Props) {
           <span className="label">Estación</span>
           <span className="ellipsis strong">{p.selected?.name ?? 'Ninguna'}</span>
           {p.selected?.id === p.voiceServerId && <span className="live-dot" aria-label="En llamada" />}
+          {otherMentions > 0 ? (
+            <span className="mention-badge" aria-label="Menciones en otras estaciones">@{otherMentions > 99 ? '99+' : otherMentions}</span>
+          ) : (
+            otherUnread && <span className="unread-dot" aria-label="Mensajes nuevos en otras estaciones" />
+          )}
           <ChevronDown size={15} className="faint" />
         </button>
       )}
@@ -61,6 +74,7 @@ export function StationSwitcher(p: Props) {
               <StationMark id={s.id} name={s.name} />
               <span className="ellipsis">{s.name}</span>
               {s.id === p.voiceServerId && <span className="live-dot" aria-label="En llamada" />}
+              <UnreadBadges unread={p.unread[s.id]} compact />
               {i < 9 && <span className="kbd-hint mono faint">Ctrl {i + 1}</span>}
             </button>
           ))}

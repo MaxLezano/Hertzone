@@ -204,3 +204,11 @@
   height: 1.875rem; padding: 0 0.75rem; font-size: 0.75rem; white-space: nowrap; flex-shrink: 0;
 }
 .chip.ch-connecting .spinner { width: 0.75rem; height: 0.75rem; border-width: 1.5px; }
+
+/* No leídos y menciones */
+.unread-badge { display: inline-grid; place-items: center; min-width: 1.25rem; height: 1.25rem; padding: 0 0.4rem; border-radius: 99px; background: var(--bg-4); color: var(--text); font-size: 0.6875rem; font-weight: 800; white-space: nowrap; flex-shrink: 0; }
+.mention-badge { display: inline-grid; place-items: center; min-width: 1.25rem; height: 1.25rem; padding: 0 0.4rem; border-radius: 99px; background: var(--live); color: #fff; font-size: 0.6875rem; font-weight: 800; white-space: nowrap; flex-shrink: 0; }
+.unread-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text); flex-shrink: 0; }
+.ch-card.text.has-unread .ch-name { color: var(--text); font-weight: 800; }
+.ch-card.text.has-unread .ch-head .unread-badge { background: var(--accent); color: var(--accent-ink); }
+.station-item > .ellipsis { flex: 1; min-width: 0; }

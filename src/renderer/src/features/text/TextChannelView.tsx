@@ -10,7 +10,9 @@ import type { Channel } from '@/features/channels/useChannels'
 import type { Member } from '@/features/servers/serverApi'
 import { ROLE_LABEL } from '@/features/servers/roles'
 import type { Me } from '@/features/presence/usePresence'
+import { isDemoId } from '@/features/dev/demo'
 import { useMessages } from './useMessages'
+import { encodeMentions, mentionQuery, normalize, splitMentions, type MentionTarget } from './mentions'
 import {
   MAX_BODY, MAX_FILES, MAX_FILE_BYTES, formatBytes, kindOf, messagesApi, signedUrl, uploadAttachment,
   type Attachment, type Message
@@ -21,6 +23,8 @@ type Props = {
   me: Me
   members: Member[] | null
   canModerate: boolean
+  /** Hasta dónde había leído al abrir el canal (para la línea de mensajes nuevos). */
+  unreadSince?: string | null
   onBack: () => void
 }
 
@@ -60,6 +64,22 @@ function Linkified({ text }: { text: string }) {
   return <>{parts}</>
 }
 
+/** Cuerpo con menciones (@Nombre) y links. */
+function RichBody({ body, nameOf, meId }: { body: string; nameOf: (id: string) => string; meId: string }) {
+  return (
+    <>
+      {splitMentions(body).map((part, i) =>
+        part.kind === 'text' ? (
+          <Linkified key={i} text={part.text} />
+        ) : (
+          <span key={i} className={`mention ${part.id === meId || part.id === 'todos' ? 'me' : ''}`}>
+            @{part.id === 'todos' ? 'todos' : nameOf(part.id)}
+          </span>
+        )
+      )}
+    </>
+  )
+}
 
 // ─── Adjuntos ────────────────────────────────────────────────────────────────
 
@@ -133,7 +153,7 @@ function FileChip({ a, note }: { a: Attachment; note?: string }) {
 
 // ─── Vista ───────────────────────────────────────────────────────────────────
 
-export function TextChannelView({ channel, me, members, canModerate, onBack }: Props) {
+export function TextChannelView({ channel, me, members, canModerate, unreadSince = null, onBack }: Props) {
   const { toast, confirm } = useFeedback()
   const { messages, error, hasMore, loadingOlder, loadOlder, upsertLocal, removeLocal } = useMessages(channel.id)
   const [text, setText] = useState('')
@@ -141,6 +161,11 @@ export function TextChannelView({ channel, me, members, canModerate, onBack }: P
   const [sending, setSending] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const [zoom, setZoom] = useState<Zoom | null>(null)
+  /** Menciones elegidas en el compositor y sugerencias abiertas. */
+  const [picked, setPicked] = useState<MentionTarget[]>([])
+  const [suggest, setSuggest] = useState<{ start: number; query: string; index: number } | null>(null)
+  /** La línea de "Nuevos" se va cuando escribo. */
+  const [sinceCleared, setSinceCleared] = useState(false)
   /** Mensajes borrándose (atenuados con loader) y saliendo (animación de cierre). */
   const [deleting, setDeleting] = useState<Record<string, 'busy' | 'leaving'>>({})
   const list = useRef<HTMLDivElement>(null)
@@ -161,6 +186,43 @@ export function TextChannelView({ channel, me, members, canModerate, onBack }: P
       return { name: m?.display_name ?? 'Ex miembro', avatar: m?.avatar_url ?? null, role: m?.role }
     }
   }, [members, me])
+
+  const nameOf = useCallback((id: string) => people(id).name, [people])
+
+  const candidates = useMemo(() => {
+    if (!suggest) return []
+    const q = normalize(suggest.query.trim())
+    const list: MentionTarget[] = (members ?? [])
+      .filter((m) => m.user_id !== me.userId && !isDemoId(m.user_id))
+      .map((m) => ({ id: m.user_id, name: m.display_name }))
+    if (canModerate) list.unshift({ id: 'todos', name: 'todos' })
+    const scored = list
+      .map((t) => ({ t, at: normalize(t.name).indexOf(q) }))
+      .filter((x) => x.at >= 0)
+      .sort((a, b) => (a.at === 0 ? 0 : 1) - (b.at === 0 ? 0 : 1) || a.t.name.localeCompare(b.t.name))
+    return scored.slice(0, 6).map((x) => x.t)
+  }, [suggest, members, me.userId, canModerate])
+
+  const updateSuggest = (el: HTMLTextAreaElement) => {
+    const q = el.selectionStart === el.selectionEnd ? mentionQuery(el.value, el.selectionStart) : null
+    setSuggest((cur) => (q ? { ...q, index: cur && cur.start === q.start ? cur.index : 0 } : null))
+  }
+
+  const pickMention = (t: MentionTarget) => {
+    const el = input.current
+    if (!el || !suggest) return
+    const caret = el.selectionStart
+    const insert = `@${t.name} `
+    const next = text.slice(0, suggest.start) + insert + text.slice(caret)
+    setText(next)
+    if (t.id !== 'todos') setPicked((list) => (list.some((x) => x.id === t.id) ? list : [...list, t]))
+    setSuggest(null)
+    requestAnimationFrame(() => {
+      const pos = suggest.start + insert.length
+      el.focus()
+      el.setSelectionRange(pos, pos)
+    })
+  }
 
   // Mantener la vista abajo con mensajes nuevos; conservar la posición al cargar anteriores.
   useLayoutEffect(() => {
@@ -219,10 +281,13 @@ export function TextChannelView({ channel, me, members, canModerate, onBack }: P
     })
 
   const send = useCallback(async () => {
-    const body = text.trim()
+    const body = encodeMentions(text.trim(), picked, canModerate)
     if ((!body && drafts.length === 0) || sending) return
     if (body.length > MAX_BODY) return toast(`El mensaje supera los ${MAX_BODY} caracteres`, 'error')
+    const typed = text
     setSending(true)
+    setSuggest(null)
+    setSinceCleared(true)
     stickToBottom.current = true
     const localId = `local-${crypto.randomUUID()}`
     const files = drafts
@@ -230,7 +295,7 @@ export function TextChannelView({ channel, me, members, canModerate, onBack }: P
     if (files.length === 0) {
       upsertLocal({
         id: localId, channel_id: channel.id, server_id: channel.server_id, author_id: me.userId,
-        body, attachments: [], created_at: new Date().toISOString(), pending: true
+        body, attachments: [], mentions: [], mention_all: false, created_at: new Date().toISOString(), pending: true
       })
       setText('')
     }
@@ -249,16 +314,17 @@ export function TextChannelView({ channel, me, members, canModerate, onBack }: P
         setDrafts([])
         setText('')
       }
+      setPicked([])
     } catch (e) {
       removeLocal(localId)
-      if (files.length === 0) setText((t) => t || body)
+      if (files.length === 0) setText((t) => t || typed)
       setDrafts((list) => list.map((x) => ({ ...x, progress: 0 })))
       toast(errorMessage(e), 'error')
     } finally {
       setSending(false)
       input.current?.focus()
     }
-  }, [text, drafts, sending, channel, me.userId, upsertLocal, removeLocal, toast])
+  }, [text, picked, canModerate, drafts, sending, channel, me.userId, upsertLocal, removeLocal, toast])
 
   const remove = async (m: Message) => {
     const ok = await confirm({
@@ -289,17 +355,20 @@ export function TextChannelView({ channel, me, members, canModerate, onBack }: P
   }
 
   const rows = useMemo(() => {
-    const out: { m: Message; head: boolean; day: string | null }[] = []
+    const out: { m: Message; head: boolean; day: string | null; fresh: boolean }[] = []
     let prev: Message | null = null
+    let freshDone = !unreadSince || sinceCleared
     for (const m of messages ?? []) {
       const d = new Date(m.created_at)
       const day = !prev || new Date(prev.created_at).toDateString() !== d.toDateString() ? dayLabel(d) : null
-      const head = !prev || !!day || prev.author_id !== m.author_id || d.getTime() - new Date(prev.created_at).getTime() > GROUP_GAP_MS
-      out.push({ m, head, day })
+      const fresh = !freshDone && m.author_id !== me.userId && m.created_at > unreadSince!
+      if (fresh) freshDone = true
+      const head = fresh || !prev || !!day || prev.author_id !== m.author_id || d.getTime() - new Date(prev.created_at).getTime() > GROUP_GAP_MS
+      out.push({ m, head, day, fresh })
       prev = m
     }
     return out
-  }, [messages])
+  }, [messages, unreadSince, sinceCleared, me.userId])
 
   const uploading = sending && drafts.length > 0
   const total = drafts.reduce((s, d) => s + d.file.size, 0)
@@ -359,15 +428,17 @@ export function TextChannelView({ channel, me, members, canModerate, onBack }: P
                 <p className="faint small">Mensajes, imágenes, videos, archivos y links. Arrastra archivos o pégalos con Ctrl+V.</p>
               </div>
             )}
-            {rows.map(({ m, head, day }) => {
+            {rows.map(({ m, head, day, fresh }) => {
               const who = people(m.author_id)
               const mine = m.author_id === me.userId
+              const mentioned = !mine && (m.mention_all || (m.mentions ?? []).includes(me.userId))
               const canDelete = !m.pending && (mine || canModerate)
               const embeds = findEmbeds(m.body)
               return (
                 <Fragment key={m.id}>
                   {day && <div className="msg-day"><span>{day}</span></div>}
-                  <article className={`msg ${head ? 'head' : ''} ${m.pending ? 'pending' : ''} ${deleting[m.id] === 'busy' ? 'deleting' : ''} ${deleting[m.id] === 'leaving' ? 'leaving' : ''}`}>
+                  {fresh && <div className="msg-new" role="separator"><span>Nuevos</span></div>}
+                  <article className={`msg ${head ? 'head' : ''} ${mentioned ? 'mentioned' : ''} ${m.pending ? 'pending' : ''} ${deleting[m.id] === 'busy' ? 'deleting' : ''} ${deleting[m.id] === 'leaving' ? 'leaving' : ''}`}>
                     <div className="msg-gutter">
                       {head ? <Avatar name={who.name} url={who.avatar} size={36} /> : <time className="msg-time-side">{time.format(new Date(m.created_at))}</time>}
                     </div>
@@ -379,7 +450,7 @@ export function TextChannelView({ channel, me, members, canModerate, onBack }: P
                           <time className="faint tiny">{time.format(new Date(m.created_at))}</time>
                         </div>
                       )}
-                      {m.body && <div className="msg-body"><Linkified text={m.body} /></div>}
+                      {m.body && <div className="msg-body"><RichBody body={m.body} nameOf={nameOf} meId={me.userId} /></div>}
                       {(m.attachments.length > 0 || embeds.length > 0) && (
                         <div className="msg-atts">
                           {m.attachments.map((a) => <AttachmentView key={a.path} a={a} onZoom={setZoom} />)}
@@ -438,6 +509,34 @@ export function TextChannelView({ channel, me, members, canModerate, onBack }: P
             ))}
           </div>
         )}
+        {suggest && candidates.length > 0 && (
+          <div className="mention-pop" role="listbox" aria-label="Mencionar a">
+            <div className="label">Mencionar</div>
+            {candidates.map((t, i) => {
+              const m = members?.find((x) => x.user_id === t.id)
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="option"
+                  aria-selected={i === suggest.index}
+                  className={`mention-opt ${i === suggest.index ? 'on' : ''}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseEnter={() => setSuggest((s) => (s ? { ...s, index: i } : s))}
+                  onClick={() => pickMention(t)}
+                >
+                  {t.id === 'todos' ? (
+                    <span className="mention-all-icon">@</span>
+                  ) : (
+                    <Avatar name={t.name} url={m?.avatar_url ?? null} size={22} />
+                  )}
+                  <span className="ellipsis strong">{t.id === 'todos' ? 'todos' : t.name}</span>
+                  {t.id === 'todos' && <span className="faint tiny">Avisa a toda la estación</span>}
+                </button>
+              )
+            })}
+          </div>
+        )}
         <div className="composer-row">
           <input
             ref={fileInput}
@@ -461,6 +560,7 @@ export function TextChannelView({ channel, me, members, canModerate, onBack }: P
             placeholder={`Escribe en ${channel.name}`}
             onChange={(e) => {
               setText(e.target.value)
+              updateSuggest(e.target)
               e.target.style.height = 'auto'
               e.target.style.height = `${Math.min(e.target.scrollHeight, 200)}px`
             }}
@@ -470,7 +570,25 @@ export function TextChannelView({ channel, me, members, canModerate, onBack }: P
                 addFiles(e.clipboardData.files)
               }
             }}
+            onSelect={(e) => updateSuggest(e.currentTarget)}
+            onBlur={() => setSuggest(null)}
             onKeyDown={(e) => {
+              if (suggest && candidates.length > 0) {
+                const n = candidates.length
+                if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  e.preventDefault()
+                  const step = e.key === 'ArrowDown' ? 1 : -1
+                  return setSuggest({ ...suggest, index: (suggest.index + step + n) % n })
+                }
+                if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
+                  e.preventDefault()
+                  return pickMention(candidates[Math.min(suggest.index, n - 1)])
+                }
+                if (e.key === 'Escape') {
+                  e.preventDefault()
+                  return setSuggest(null)
+                }
+              }
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault()
                 void send()
@@ -482,7 +600,7 @@ export function TextChannelView({ channel, me, members, canModerate, onBack }: P
           </button>
         </div>
         <div className="composer-hint faint tiny">
-          <span>Enter envía · Shift+Enter nueva línea · hasta 50 MB por archivo</span>
+          <span>Enter envía · Shift+Enter nueva línea · @ menciona · hasta 50 MB por archivo</span>
           {text.length > MAX_BODY - 400 && <span className="mono">{text.length}/{MAX_BODY}</span>}
         </div>
       </form>

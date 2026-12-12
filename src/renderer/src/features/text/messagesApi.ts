@@ -18,6 +18,8 @@ export type Message = {
   author_id: string
   body: string
   attachments: Attachment[]
+  mentions: string[]
+  mention_all: boolean
   created_at: string
   /** Sólo local: mensaje propio que todavía se está enviando. */
   pending?: boolean
@@ -28,7 +30,7 @@ export const MAX_FILES = 10
 export const MAX_BODY = 4000
 const BUCKET = 'attachments'
 const PAGE = 50
-const COLUMNS = 'id,channel_id,server_id,author_id,body,attachments,created_at'
+const COLUMNS = 'id,channel_id,server_id,author_id,body,attachments,mentions,mention_all,created_at'
 
 export const kindOf = (mime: string): 'image' | 'video' | 'audio' | 'file' =>
   mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' : 'file'
