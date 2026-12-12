@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hertzone · Descargar para Windows</title>
+  <meta name="description" content="Hertzone: voz, pantalla compartida con el audio de la PC y canales de texto para tu grupo. Descarga para Windows." />
+  <meta name="theme-color" content="#0a0c0f" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="#" aria-label="Hertzone, inicio">
+        <svg class="emblem" data-emblem data-size="28" aria-hidden="true"></svg>
+        <span class="wordmark">hert<span class="accent">z</span>one</span>
+      </a>
+      <nav class="top-nav" aria-label="Secciones">
+        <a href="#funciones">Funciones</a>
+        <a href="#instalar">Instalar</a>
+        <a href="#versiones">Versiones</a>
+        <a class="btn sm" href="#descargar" data-download-link>Descargar</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <!-- Portada -->
+    <section class="hero" id="descargar">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Para Windows 10 y 11</p>
+          <h1>Habla con tu grupo, sin vueltas.</h1>
+          <p class="lead">
+            Canales de voz con reglas propias, pantalla compartida con el audio de la PC y canales de texto.
+            Hecha para un grupo de amigos, sin publicidad ni suscripciones.
+          </p>
+
+          <div class="download" data-download aria-live="polite">
+            <a class="btn primary lg" href="https://github.com/MaxLezano/Hertzone/releases/latest" data-download-link>
+              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span data-download-label>Descargar para Windows</span>
+            </a>
+            <p class="download-meta" data-download-meta>
+              <span class="skeleton" style="width: 15rem"></span>
+            </p>
+          </div>
+
+          <p class="hint">Si ya la tenés instalada no hace falta bajarla de nuevo: se actualiza sola.</p>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <svg class="emblem emblem-big" data-emblem data-size="300" data-mode="idle"></svg>
+          <div class="signal-ring"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Funciones -->
+    <section class="section" id="funciones">
+      <div class="wrap">
+        <p class="eyebrow">Funciones</p>
+        <h2>Todo lo que usa el grupo, en una sola app.</h2>
+
+        <div class="features">
+          <!-- Mapa de canales -->
+          <article class="feature feature-wide">
+            <div class="feature-text">
+              <h3>Mapa de canales</h3>
+              <p>
+                Cada estación muestra sus canales como un mapa. Ves quién está en cada uno y, al cambiarte,
+                un punto viaja por el hilo hasta el canal nuevo. También hay vista de lista.
+              </p>
+            </div>
+            <div class="mock mock-map" aria-hidden="true">
+              <svg viewBox="0 0 520 240" class="map-threads">
+                <path id="thread-a" d="M110 70 C 200 70, 200 170, 290 170" />
+                <path d="M290 170 C 360 170, 380 70, 430 70" />
+                <path d="M110 70 C 210 60, 320 40, 430 70" />
+                <circle r="5" class="map-dot"><animateMotion dur="3.2s" repeatCount="indefinite" rotate="auto"><mpath href="#thread-a" /></animateMotion></circle>
+              </svg>
+              <div class="map-card" style="left: 4%; top: 14%">
+                <span class="map-name"><i class="sw" style="--c: var(--accent)"></i>Charla</span>
+                <span class="faces"><b>AN</b><b>BR</b><b>CA</b></span>
+              </div>
+              <div class="map-card" style="left: 43%; top: 56%">
+                <span class="map-name"><i class="sw" style="--c: var(--signal)"></i>Juego</span>
+                <span class="faces"><b>DI</b><b>EM</b></span>
+              </div>
+              <div class="map-card" style="left: 70%; top: 14%">
+                <span class="map-name"><i class="sw" style="--c: #8f7bff"></i>Música</span>
+                <span class="faces muted-faces">Vacío</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Llamada -->
+          <article class="feature">
+            <div class="mock mock-call" aria-hidden="true">
+              <div class="tile tile-screen">
+                <span class="screen-bars"><i></i><i></i><i></i></span>
+                <span class="tile-tag">Pantalla de Bruno · 1080p 60</span>
+              </div>
+              <div class="tile speaking"><b>AN</b></div>
+              <div class="tile"><b>BR</b></div>
+              <div class="tile"><b>CA</b></div>
+            </div>
+            <h3>Pantalla con el audio de la PC</h3>
+            <p>
+              Compartí una ventana o la pantalla entera hasta 1080p a 60 cuadros, con el sonido de la PC
+              pero sin las voces de la llamada: nadie se escucha a sí mismo de rebote.
+            </p>
+          </article>
+
+          <!-- Texto -->
+          <article class="feature">
+            <div class="mock mock-text" aria-hidden="true">
+              <div class="msg"><b class="av">CA</b><div><span class="who">Carla</span><p>Esta noche a las 22 entramos al canal de Juego?</p><span class="reactions"><i>+1 · 4</i><i>Listo · 2</i></span></div></div>
+              <div class="msg"><b class="av">DI</b><div><span class="who">Diego</span><p><span class="mention">@Carla</span> dale, llevo el mapa nuevo.</p></div></div>
+            </div>
+            <h3>Canales de texto</h3>
+            <p>
+              Adjuntos, videos de YouTube dentro del chat, menciones con aviso, respuestas con cita,
+              edición y reacciones. Los no leídos se marcan por canal.
+            </p>
+          </article>
+
+          <!-- Roles -->
+          <article class="feature">
+            <div class="mock mock-roles" aria-hidden="true">
+              <div class="role"><span class="chip c-owner">Dueño</span><span>Edita y borra la estación</span></div>
+              <div class="role"><span class="chip c-admin">Admin</span><span>Canales, invitaciones, roles</span></div>
+              <div class="role"><span class="chip c-mod">Moderador</span><span>Mueve y desconecta de la voz</span></div>
+              <div class="role"><span class="chip">Miembro</span><span>Habla, escribe, comparte</span></div>
+            </div>
+            <h3>Roles y moderación</h3>
+            <p>
+              Estaciones privadas a las que sólo entra quien invites. Cada canal tiene sus reglas:
+              escenario, sólo escuchar, límite de gente, cámara y pantalla permitidas.
+            </p>
+          </article>
+
+          <!-- Actualizaciones -->
+          <article class="feature">
+            <div class="mock mock-update" aria-hidden="true">
+              <div class="upd-row"><span class="upd-title">Descargando la versión nueva</span><span class="upd-pct">68 %</span></div>
+              <div class="upd-bar"><span></span></div>
+              <span class="btn sm primary fake-btn">Actualizar y reiniciar</span>
+            </div>
+            <h3>Se actualiza sola</h3>
+            <p>
+              Busca versiones nuevas al abrirse y cada 4 horas, las baja en segundo plano y se instala al cerrar.
+              Si estás en una llamada, te pregunta antes.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Instalar -->
+    <section class="section" id="instalar">
+      <div class="wrap">
+        <p class="eyebrow">Instalar</p>
+        <h2>Cuatro pasos y estás adentro.</h2>
+        <ol class="steps">
+          <li>
+            <span class="step-n">1</span>
+            <h3>Descargá el instalador</h3>
+            <p>Es un solo archivo, <code data-file-name>Hertzone-Setup.exe</code>, de unos <span data-file-size>125 MB</span>.</p>
+          </li>
+          <li>
+            <span class="step-n">2</span>
+            <h3>Abrilo y aceptá el aviso</h3>
+            <p>
+              Windows puede mostrar "Windows protegió tu PC" porque el instalador todavía no está firmado.
+              Tocá <strong>Más información</strong> y después <strong>Ejecutar de todas formas</strong>.
+            </p>
+          </li>
+          <li>
+            <span class="step-n">3</span>
+            <h3>Entrá con Google</h3>
+            <p>Se abre tu navegador para elegir la cuenta. Hertzone sólo usa tu nombre, correo y foto.</p>
+          </li>
+          <li>
+            <span class="step-n">4</span>
+            <h3>Unite a la estación</h3>
+            <p>Pedile a quien la administra que te invite por tu Gmail o que te pase el link de invitación.</p>
+          </li>
+        </ol>
+        <p class="req">Requisitos: Windows 10 versión 2004 o superior, de 64 bits. El audio de la PC al compartir pantalla necesita esa versión como mínimo.</p>
+      </div>
+    </section>
+
+    <!-- Versiones -->
+    <section class="section" id="versiones">
+      <div class="wrap">
+        <p class="eyebrow">Versiones</p>
+        <h2>Qué cambió en cada versión.</h2>
+        <div class="releases" data-releases aria-live="polite" aria-busy="true">
+          <div class="release skeleton-card"><span class="skeleton" style="width: 9rem"></span><span class="skeleton" style="width: 70%"></span><span class="skeleton" style="width: 50%"></span></div>
+          <div class="release skeleton-card"><span class="skeleton" style="width: 9rem"></span><span class="skeleton" style="width: 60%"></span></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <span class="wordmark small">hert<span class="accent">z</span>one</span>
+      <span class="faint">Hecha para un grupo de amigos.</span>
+      <a href="https://github.com/MaxLezano/Hertzone/releases">Todas las versiones en GitHub</a>
+    </div>
+  </footer>
+</body>
+</html>

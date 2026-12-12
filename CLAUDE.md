@@ -47,6 +47,8 @@ src/renderer/src/
   features/dev       participantes de prueba (sólo en import.meta.env.DEV)
   shared/            supabase, errors (errorMessage en español), sound (sintetizador WebAudio), ui
   styles/            theme, base, components, layout, voice, settings, text
+site/                web estática de descarga (GitHub Pages, workflow .github/workflows/site.yml); trae las versiones en vivo de la API de GitHub Releases
+release-notes/       notas en español de cada versión (<versión>.md); scripts/release.mjs las usa al crear la release y la web las muestra
 supabase/migrations  ya están TODAS aplicadas en producción (ver la lista más abajo)
 supabase/functions   livekit-token, moderation, link-preview, storage-cleanup
 ```
@@ -57,7 +59,7 @@ supabase/functions   livekit-token, moderation, link-preview, storage-cleanup
 - `npx tsc --noEmit -p tsconfig.json`: chequeo de tipos. Correrlo después de cada cambio.
 - `npx electron-vite build`: build de comprobación.
 - `npm run native`: compila `resources/hz-loopback.exe` (VS Build Tools). `npm run dist` lo hace solo y además genera el instalador (`release/Hertzone-Setup-<versión>.exe`, sin publicar).
-- `npm run release` (`scripts/release.mjs`): publica una versión en GitHub Releases. Antes: `npm version patch|minor` (crea commit y tag). Exige el árbol limpio, corre `dist`, hace `git push --follow-tags` y sube el `.exe`, el `.blockmap` y `latest.yml` con `gh`. Publicar es hacia afuera: pedir confirmación al usuario.
+- `npm run release` (`scripts/release.mjs`): publica una versión en GitHub Releases. Antes: escribir `release-notes/<versión>.md` (en español, para los amigos) y `npm version patch|minor` (crea commit y tag). Exige el árbol limpio, corre `dist`, hace `git push --follow-tags` y sube el `.exe`, el `.blockmap` y `latest.yml` con `gh`. Publicar es hacia afuera: pedir confirmación al usuario.
 - En PowerShell `npx.ps1` está bloqueado: el usuario tiene que usar `npx.cmd`. Desde Bash funciona `npx`.
 - Para reiniciar la app de desarrollo:
   1. Detener la tarea en segundo plano.

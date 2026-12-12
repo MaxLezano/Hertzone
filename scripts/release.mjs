@@ -32,5 +32,8 @@ const files = [`release/Hertzone-Setup-${version}.exe`, `release/Hertzone-Setup-
 for (const f of files) if (!existsSync(f)) fail(`Falta ${f} después del build.`)
 
 run('git', ['push', '--follow-tags'])
-run('gh', ['release', 'create', tag, ...files, '--title', `Hertzone ${version}`, '--notes', `Hertzone ${version}`])
+// Las notas salen de release-notes/<versión>.md (en español, las muestra la web de descarga).
+const notesFile = `release-notes/${version}.md`
+const notes = existsSync(notesFile) ? ['--notes-file', notesFile] : ['--notes', `Hertzone ${version}`]
+run('gh', ['release', 'create', tag, ...files, '--title', `Hertzone ${version}`, ...notes])
 console.log(`\nPublicada ${tag}. Las copias instaladas la descargan en las próximas horas o al tocar "Buscar actualizaciones".`)
