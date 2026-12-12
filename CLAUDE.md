@@ -32,8 +32,8 @@ Repo: https://github.com/MaxLezano/Hertzone (rama `main`).
 ## Estructura
 
 ```
-src/main/            ventana sin marco (controles propios), OAuth, deep links hertzone://, IPC, helper de audio
-src/preload/         window.hertzone (auth, deepLink, screen, sysAudio, window, shortcuts)
+src/main/            ventana sin marco (controles propios), OAuth, deep links hertzone://, IPC, helper de audio, updater.ts
+src/preload/         window.hertzone (auth, deepLink, screen, sysAudio, window, shortcuts, update)
 src/renderer/src/
   shell/             Shell (orquesta todo), TopBar, Transmitter (barra inferior), WindowControls
   features/auth      login con Google
@@ -43,6 +43,7 @@ src/renderer/src/
   features/presence  presencia, PeoplePanel (roles, menú por persona), personDrag (arrastrar gente entre canales)
   features/voice     VoiceSession (Room de LiveKit), VoiceStage/ParticipantTile, compartir pantalla, audio del sistema (worklet)
   features/settings  ajustes unificados (Tú + Estación), settingsStore (localStorage)
+  features/update    autoactualización: useUpdate, UpdateButton (barra superior), UpdateStatus (Ajustes > Acerca de)
   features/dev       participantes de prueba (sólo en import.meta.env.DEV)
   shared/            supabase, errors (errorMessage en español), sound (sintetizador WebAudio), ui
   styles/            theme, base, components, layout, voice, settings, text
@@ -55,7 +56,8 @@ supabase/functions   livekit-token, moderation, link-preview, storage-cleanup
 - `npm run dev`: desarrollo (dejarlo corriendo en segundo plano).
 - `npx tsc --noEmit -p tsconfig.json`: chequeo de tipos. Correrlo después de cada cambio.
 - `npx electron-vite build`: build de comprobación.
-- `npm run native`: compila `resources/hz-loopback.exe` (VS Build Tools). `npm run dist` lo hace solo y además genera el instalador.
+- `npm run native`: compila `resources/hz-loopback.exe` (VS Build Tools). `npm run dist` lo hace solo y además genera el instalador (`release/Hertzone-Setup-<versión>.exe`, sin publicar).
+- `npm run release` (`scripts/release.mjs`): publica una versión en GitHub Releases. Antes: `npm version patch|minor` (crea commit y tag). Exige el árbol limpio, corre `dist`, hace `git push --follow-tags` y sube el `.exe`, el `.blockmap` y `latest.yml` con `gh`. Publicar es hacia afuera: pedir confirmación al usuario.
 - En PowerShell `npx.ps1` está bloqueado: el usuario tiene que usar `npx.cmd`. Desde Bash funciona `npx`.
 - Para reiniciar la app de desarrollo:
   1. Detener la tarea en segundo plano.
@@ -129,6 +131,12 @@ Funciona:
 - Versión empaquetada probada (2026-12-12, `npx electron-builder --win --dir` y CDP con `--remote-debugging-port`): el YouTube embebido carga desde `file://` gracias al Referer de `src/main/index.ts` (sin Error 153), `hz-loopback.exe` se encuentra en `resources/`, entrega audio y sale solo al detenerlo, y el worklet se carga como archivo propio sin chocar con la CSP.
   - Para probar la empaquetada con la de desarrollo abierta: `release/win-unpacked/Hertzone.exe --user-data-dir=<carpeta temporal>` (evita el bloqueo de instancia única).
 
+- Autoactualización (`src/main/updater.ts`, `electron-updater` con GitHub Releases del repo público, sin token en el cliente):
+  - Sólo en la versión empaquetada. Busca a los 15 s de abrir y cada 4 h, descarga sola (paquete diferencial con `.blockmap`) y se instala al cerrar la app.
+  - Con la descarga lista aparece "Actualizar a X" en la barra superior (si estás en llamada pide confirmación); instala en silencio y reabre la app.
+  - Ajustes > Acerca de muestra la versión real, el estado, el progreso y "Buscar actualizaciones".
+  - Probado empaquetado (2026-12-12): sin releases muestra "Todavía no hay versiones publicadas.". `app-update.yml` sólo se genera con el target NSIS, no con `--dir`.
+- Firma del instalador: lista pero sin certificado. Si se definen `CSC_LINK` (ruta o base64 del `.pfx`) y `CSC_KEY_PASSWORD`, electron-builder firma con SHA-256 y sello de tiempo de DigiCert. Sin firma, SmartScreen avisa al instalar. Al firmar, agregar `win.publisherName` para que el updater verifique la firma de las actualizaciones (no antes: rechazaría las versiones sin firmar).
+
 Ideas pendientes (preguntar al usuario la prioridad antes de empezar):
-- Autoactualización y firma del instalador.
 - Migrar a un LiveKit propio en un VPS cuando haga falta (sólo cambian la URL y las claves).

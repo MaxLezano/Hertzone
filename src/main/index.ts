@@ -2,6 +2,7 @@ import { app, BrowserWindow, desktopCapturer, globalShortcut, ipcMain, session, 
 import { join, resolve } from 'node:path'
 import { startOAuthCallbackServer, OAUTH_REDIRECT_URL } from './oauth'
 import { startSystemAudio, stopSystemAudio } from './systemAudio'
+import { checkForUpdates, getUpdateState, installUpdate, startUpdater } from './updater'
 
 const PROTOCOL = 'hertzone'
 const DEV_URL = process.env.ELECTRON_RENDERER_URL
@@ -53,6 +54,7 @@ function bootstrap(): void {
     hardenSession()
     registerScreenShare()
     createWindow()
+    startUpdater(() => mainWindow)
   })
 
   app.on('will-quit', () => {
@@ -165,6 +167,11 @@ function registerIpc(): void {
     focusWindow()
     return value
   })
+
+  handle('app:version', () => app.getVersion())
+  handle('update:get-state', () => getUpdateState())
+  handle('update:check', () => checkForUpdates())
+  handle('update:install', () => installUpdate())
 
   handle('deeplink:take-pending', () => {
     const url = pendingDeepLink

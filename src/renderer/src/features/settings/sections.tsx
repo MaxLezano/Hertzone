@@ -9,6 +9,7 @@ import { Emblem } from '@/brand/Emblem'
 import { ACCENTS, THEMES, settingsStore, useSettings, type ScreenQuality } from './settingsStore'
 import { useDevices } from './useDevices'
 import { SCREEN_QUALITY } from '@/features/voice/screenQuality'
+import { UpdateStatus } from '@/features/update/UpdateStatus'
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -305,6 +306,7 @@ export function SoundsSection() {
           ))}
         </div>
       </div>
+      <UpdateStatus />
     </>
   )
 }
@@ -342,13 +344,13 @@ export function AboutSection() {
         <Emblem size={96} mode="idle" />
         <div className="stack" style={{ gap: 6 }}>
           <div className="row" style={{ gap: 10 }}>
-
             <span style={{ fontSize: '1.5rem' }}><Wordmark /></span>
           </div>
-          <p className="muted">Versión 0.1.0 · Hecho por y para nuestro grupo.</p>
+          <p className="muted">Hecho por y para nuestro grupo.</p>
           <p className="faint small">Hecho para hablar con tu grupo, sin vueltas.</p>
         </div>
       </div>
+      <UpdateStatus />
     </>
   )
 }

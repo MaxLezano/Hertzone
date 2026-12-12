@@ -9,9 +9,10 @@
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "dist": "npm run native && electron-vite build && electron-builder --win",
+    "dist": "npm run native && electron-vite build && electron-builder --win --publish never",
     "icons": "node scripts/generate-icons.mjs",
-    "native": "native\\loopback\\build.cmd"
+    "native": "native\\loopback\\build.cmd",
+    "release": "node scripts/release.mjs"
   },
   "build": {
     "appId": "com.hertzone.app",
@@ -35,14 +36,22 @@
     ],
     "win": {
       "target": "nsis",
-      "icon": "build/icon.ico"
+      "icon": "build/icon.ico",
+      "signtoolOptions": {
+        "signingHashAlgorithms": [
+          "sha256"
+        ],
+        "rfc3161TimeStampServer": "http://timestamp.digicert.com"
+      }
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "Hertzone",
       "installerIcon": "build/icon.ico",
-      "uninstallerIcon": "build/icon.ico"
+      "uninstallerIcon": "build/icon.ico",
+      "artifactName": "Hertzone-Setup-${version}.${ext}",
+      "differentialPackage": true
     },
     "protocols": [
       {
@@ -51,12 +60,21 @@
           "hertzone"
         ]
       }
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "MaxLezano",
+        "repo": "Hertzone",
+        "releaseType": "release"
+      }
     ]
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.3.1",
     "@livekit/components-react": "^2.9.26",
     "@supabase/supabase-js": "^2.120.0",
+    "electron-updater": "^6.8.11",
     "livekit-client": "^2.26.3",
     "lucide-react": "^1.90.0",
     "react": "^19.3.1",

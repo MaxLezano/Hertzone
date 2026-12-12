@@ -5,6 +5,7 @@ import { Wordmark } from '@/brand/Logo'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Menu } from '@/shared/ui/Menu'
 import type { Me } from '@/features/presence/usePresence'
+import { UpdateButton } from '@/features/update/UpdateButton'
 import { WindowControls } from './WindowControls'
 
 type Props = {
@@ -29,6 +30,7 @@ export function TopBar(p: Props) {
       <span className="topbar-sep" />
       {p.switcher}
       <div className="topbar-actions">
+        <UpdateButton inCall={p.onAir} />
         <button className="btn ghost" onClick={p.onInvitations}>
           <Inbox size={16} /> Invitaciones
           {p.pendingInvites > 0 && <span className="count-badge">{p.pendingInvites}</span>}

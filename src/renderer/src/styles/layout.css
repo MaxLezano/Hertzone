@@ -212,3 +212,5 @@
 .ch-card.text.has-unread .ch-name { color: var(--text); font-weight: 800; }
 .ch-card.text.has-unread .ch-head .unread-badge { background: var(--accent); color: var(--accent-ink); }
 .station-item > .ellipsis { flex: 1; min-width: 0; }
+
+.update-btn { border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--accent); }

@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { UpdateState } from '../main/updater'
 
 export type ScreenSource = { id: string; name: string; kind: 'screen' | 'window'; thumbnail: string; icon: string | null }
+export type { UpdateState }
 export type ShortcutAction = 'toggle-mute' | 'toggle-deafen'
 
 const listen = <T>(channel: string, cb: (value: T) => void): (() => void) => {
@@ -38,6 +40,14 @@ const api = {
   screen: {
     listSources: (): Promise<ScreenSource[]> => ipcRenderer.invoke('screen:list-sources'),
     selectSource: (id: string): Promise<void> => ipcRenderer.invoke('screen:select-source', id)
+  },
+  update: {
+    version: (): Promise<string> => ipcRenderer.invoke('app:version'),
+    getState: (): Promise<UpdateState> => ipcRenderer.invoke('update:get-state'),
+    check: (): Promise<void> => ipcRenderer.invoke('update:check'),
+    /** Cierra Hertzone, instala en silencio y la vuelve a abrir. */
+    install: (): Promise<void> => ipcRenderer.invoke('update:install'),
+    onState: (cb: (state: UpdateState) => void) => listen('update:state', cb)
   },
   shortcuts: {
     setEnabled: (enabled: boolean): Promise<boolean> => ipcRenderer.invoke('shortcuts:set-enabled', enabled),

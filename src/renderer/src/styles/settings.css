@@ -73,3 +73,9 @@
 .rule-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--line); cursor: pointer; }
 .rule-row:last-child { border-bottom: 0; }
 .rule-row.disabled { cursor: default; opacity: 0.6; }
+
+/* Actualizaciones */
+.update-error { color: var(--danger); }
+.update-progress { height: 4px; border-radius: 99px; background: var(--bg-4); overflow: hidden; }
+.update-progress > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 0.3s ease; }
+@media (prefers-reduced-motion: reduce) { .update-progress > span { transition: none; } }
