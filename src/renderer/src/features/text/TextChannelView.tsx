@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Download, FileText, Paperclip, Send, Trash2, X } from 'lucide-react'
+import { ArrowLeft, CornerUpLeft, Download, FileText, Paperclip, Pencil, Reply, Send, Trash2, X } from 'lucide-react'
 import { Lightbox, YouTubeEmbed, findEmbeds, type Zoom } from './Embeds'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -12,10 +12,11 @@ import { ROLE_LABEL } from '@/features/servers/roles'
 import type { Me } from '@/features/presence/usePresence'
 import { isDemoId } from '@/features/dev/demo'
 import { useMessages } from './useMessages'
-import { encodeMentions, mentionQuery, normalize, splitMentions, type MentionTarget } from './mentions'
+import { encodeMentions, mentionQuery, normalize, plainBody, splitMentions, type MentionTarget } from './mentions'
+import { ReactionBar, ReactionPicker } from './Reactions'
 import {
   MAX_BODY, MAX_FILES, MAX_FILE_BYTES, formatBytes, kindOf, messagesApi, signedUrl, uploadAttachment,
-  type Attachment, type Message
+  type Attachment, type Message, type ReactionKind
 } from './messagesApi'
 
 type Props = {
@@ -151,11 +152,100 @@ function FileChip({ a, note }: { a: Attachment; note?: string }) {
   )
 }
 
+// ─── Respuestas y edición ────────────────────────────────────────────────────
+
+/** Texto corto de un mensaje para citarlo. */
+const snippet = (m: Message, nameOf: (id: string) => string) => {
+  const text = plainBody(m.body, nameOf).replace(/\s+/g, ' ').trim()
+  if (text) return text.length > 140 ? `${text.slice(0, 140)}...` : text
+  const n = m.attachments.length
+  return n === 1 ? `Adjunto: ${m.attachments[0].name}` : `${n} adjuntos`
+}
+
+/** Cita arriba de una respuesta; clic lleva al original si está cargado. */
+function ReplyQuote({ quoted, nameOf, avatarOf, onJump }: {
+  quoted: Message | null | undefined
+  nameOf: (id: string) => string
+  avatarOf: (id: string) => string | null
+  onJump: (id: string) => void
+}) {
+  if (quoted === undefined)
+    return (
+      <div className="msg-quote" aria-hidden>
+        <CornerUpLeft size={12} className="faint" />
+        <span className="skeleton" style={{ width: 180, height: 10 }} />
+      </div>
+    )
+  if (quoted === null)
+    return (
+      <div className="msg-quote gone">
+        <CornerUpLeft size={12} /> <span className="faint tiny">El mensaje original fue borrado</span>
+      </div>
+    )
+  return (
+    <button className="msg-quote" onClick={() => onJump(quoted.id)} aria-label={`Ir al mensaje de ${nameOf(quoted.author_id)}`}>
+      <CornerUpLeft size={12} className="faint" />
+      <Avatar name={nameOf(quoted.author_id)} url={avatarOf(quoted.author_id)} size={16} />
+      <span className="strong tiny">{nameOf(quoted.author_id)}</span>
+      <span className="faint tiny ellipsis">{snippet(quoted, nameOf)}</span>
+    </button>
+  )
+}
+
+/** Edición en el lugar: Enter guarda, Shift+Enter nueva línea, Escape cancela. */
+function EditBox({ initial, saving, onSave, onCancel }: { initial: string; saving: boolean; onSave: (text: string) => void; onCancel: () => void }) {
+  const [value, setValue] = useState(initial)
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const fit = (el: HTMLTextAreaElement) => {
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 240)}px`
+  }
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    fit(el)
+    el.focus()
+    el.setSelectionRange(el.value.length, el.value.length)
+  }, [])
+  return (
+    <div className="msg-edit">
+      <textarea
+        ref={ref}
+        className="composer-input"
+        value={value}
+        maxLength={MAX_BODY}
+        disabled={saving}
+        aria-label="Editar mensaje"
+        onChange={(e) => {
+          setValue(e.target.value)
+          fit(e.target)
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault()
+            onCancel()
+          } else if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault()
+            onSave(value)
+          }
+        }}
+      />
+      <div className="msg-edit-foot">
+        <span className="faint tiny">Enter guarda · Escape cancela</span>
+        <button type="button" className="btn ghost sm" onClick={onCancel} disabled={saving}>Cancelar</button>
+        <button type="button" className="btn primary sm" onClick={() => onSave(value)} disabled={saving}>
+          {saving && <span className="spinner" />} Guardar
+        </button>
+      </div>
+    </div>
+  )
+}
+
 // ─── Vista ───────────────────────────────────────────────────────────────────
 
 export function TextChannelView({ channel, me, members, canModerate, unreadSince = null, onBack }: Props) {
   const { toast, confirm } = useFeedback()
-  const { messages, error, hasMore, loadingOlder, loadOlder, upsertLocal, removeLocal } = useMessages(channel.id)
+  const { messages, error, hasMore, loadingOlder, loadOlder, upsertLocal, removeLocal, toggleReaction, findQuoted } = useMessages(channel.id, me.userId)
   const [text, setText] = useState('')
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [sending, setSending] = useState(false)
@@ -168,6 +258,12 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
   const [sinceCleared, setSinceCleared] = useState(false)
   /** Mensajes borrándose (atenuados con loader) y saliendo (animación de cierre). */
   const [deleting, setDeleting] = useState<Record<string, 'busy' | 'leaving'>>({})
+  /** Respuesta en curso (se manda con el próximo mensaje). */
+  const [replyTo, setReplyTo] = useState<Message | null>(null)
+  /** Mensaje propio en edición. */
+  const [editing, setEditing] = useState<{ id: string; saving: boolean } | null>(null)
+  /** Mensaje resaltado al saltar desde una cita. */
+  const [flash, setFlash] = useState<string | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
@@ -188,6 +284,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
   }, [members, me])
 
   const nameOf = useCallback((id: string) => people(id).name, [people])
+  const avatarOf = useCallback((id: string) => people(id).avatar, [people])
 
   const candidates = useMemo(() => {
     if (!suggest) return []
@@ -248,7 +345,53 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
   useEffect(() => {
     input.current?.focus()
     stickToBottom.current = true
+    setReplyTo(null)
+    setEditing(null)
   }, [channel.id])
+
+  // Si el mensaje que respondo se borra, se cancela la respuesta.
+  useEffect(() => {
+    if (replyTo && messages && !messages.some((m) => m.id === replyTo.id)) setReplyTo(null)
+  }, [messages, replyTo])
+
+  const startReply = (m: Message) => {
+    setEditing(null)
+    setReplyTo(m)
+    input.current?.focus()
+  }
+
+  const jumpTo = (id: string) => {
+    const el = list.current?.querySelector<HTMLElement>(`[data-msg="${id}"]`)
+    if (!el) return toast('Ese mensaje está más arriba: carga los anteriores para verlo', 'info')
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    el.scrollIntoView({ block: 'center', behavior: reduce ? 'auto' : 'smooth' })
+    setFlash(id)
+    setTimeout(() => setFlash((f) => (f === id ? null : f)), 1600)
+  }
+
+  /** El texto editable muestra @Nombre; al guardar vuelven a ser tokens. */
+  const editTargets = (m: Message): MentionTarget[] =>
+    splitMentions(m.body).flatMap((p) => (p.kind === 'mention' && p.id !== 'todos' ? [{ id: p.id, name: nameOf(p.id) }] : []))
+
+  const saveEdit = async (m: Message, typed: string) => {
+    const body = encodeMentions(typed.trim(), editTargets(m), canModerate || m.mention_all)
+    if (body === m.body) return setEditing(null)
+    if (!body && m.attachments.length === 0) return toast('El mensaje no puede quedar vacío. Para quitarlo, bórralo.', 'error')
+    if (body.length > MAX_BODY) return toast(`El mensaje supera los ${MAX_BODY} caracteres`, 'error')
+    setEditing({ id: m.id, saving: true })
+    try {
+      const saved = await messagesApi.edit(m.id, body)
+      upsertLocal({ ...m, ...saved, reactions: m.reactions })
+      setEditing(null)
+      input.current?.focus()
+    } catch (e) {
+      setEditing({ id: m.id, saving: false })
+      toast(errorMessage(e), 'error')
+    }
+  }
+
+  const react = (m: Message, kind: ReactionKind, on: boolean) =>
+    void toggleReaction(m.id, kind, on).catch((e) => toast(errorMessage(e), 'error'))
 
   useEffect(() => () => drafts.forEach((d) => d.preview && URL.revokeObjectURL(d.preview)), []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -291,11 +434,14 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
     stickToBottom.current = true
     const localId = `local-${crypto.randomUUID()}`
     const files = drafts
+    const reply = replyTo
+    setReplyTo(null)
     // Sin adjuntos: se muestra al instante. Con adjuntos: se ve el progreso en el compositor.
     if (files.length === 0) {
       upsertLocal({
         id: localId, channel_id: channel.id, server_id: channel.server_id, author_id: me.userId,
-        body, attachments: [], mentions: [], mention_all: false, created_at: new Date().toISOString(), pending: true
+        body, attachments: [], mentions: [], mention_all: false, created_at: new Date().toISOString(),
+        edited_at: null, reply_to: reply?.id ?? null, reactions: [], pending: true
       })
       setText('')
     }
@@ -307,7 +453,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
           )
         )
       )
-      const saved = await messagesApi.send(channel.id, body, uploaded)
+      const saved = await messagesApi.send(channel.id, body, uploaded, reply?.id ?? null)
       upsertLocal(saved, localId)
       if (files.length) {
         files.forEach((d) => d.preview && URL.revokeObjectURL(d.preview))
@@ -318,13 +464,14 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
     } catch (e) {
       removeLocal(localId)
       if (files.length === 0) setText((t) => t || typed)
+      if (reply) setReplyTo((r) => r ?? reply)
       setDrafts((list) => list.map((x) => ({ ...x, progress: 0 })))
       toast(errorMessage(e), 'error')
     } finally {
       setSending(false)
       input.current?.focus()
     }
-  }, [text, picked, canModerate, drafts, sending, channel, me.userId, upsertLocal, removeLocal, toast])
+  }, [text, picked, canModerate, drafts, sending, replyTo, channel, me.userId, upsertLocal, removeLocal, toast])
 
   const remove = async (m: Message) => {
     const ok = await confirm({
@@ -363,7 +510,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
       const day = !prev || new Date(prev.created_at).toDateString() !== d.toDateString() ? dayLabel(d) : null
       const fresh = !freshDone && m.author_id !== me.userId && m.created_at > unreadSince!
       if (fresh) freshDone = true
-      const head = fresh || !prev || !!day || prev.author_id !== m.author_id || d.getTime() - new Date(prev.created_at).getTime() > GROUP_GAP_MS
+      const head = fresh || !!m.reply_to || !prev || !!day || prev.author_id !== m.author_id || d.getTime() - new Date(prev.created_at).getTime() > GROUP_GAP_MS
       out.push({ m, head, day, fresh })
       prev = m
     }
@@ -428,17 +575,27 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
                 <p className="faint small">Mensajes, imágenes, videos, archivos y links. Arrastra archivos o pégalos con Ctrl+V.</p>
               </div>
             )}
-            {rows.map(({ m, head, day, fresh }) => {
+            {rows.map(({ m, head, day, fresh }, index) => {
               const who = people(m.author_id)
               const mine = m.author_id === me.userId
               const mentioned = !mine && (m.mention_all || (m.mentions ?? []).includes(me.userId))
               const canDelete = !m.pending && (mine || canModerate)
+              const isEditing = editing?.id === m.id
+              const replyingHere = replyTo?.id === m.id
               const embeds = findEmbeds(m.body)
               return (
                 <Fragment key={m.id}>
                   {day && <div className="msg-day"><span>{day}</span></div>}
                   {fresh && <div className="msg-new" role="separator"><span>Nuevos</span></div>}
-                  <article className={`msg ${head ? 'head' : ''} ${mentioned ? 'mentioned' : ''} ${m.pending ? 'pending' : ''} ${deleting[m.id] === 'busy' ? 'deleting' : ''} ${deleting[m.id] === 'leaving' ? 'leaving' : ''}`}>
+                  <article
+                    data-msg={m.id}
+                    className={`msg ${head ? 'head' : ''} ${m.reply_to ? 'reply' : ''} ${mentioned ? 'mentioned' : ''} ${m.pending ? 'pending' : ''} ${deleting[m.id] === 'busy' ? 'deleting' : ''} ${deleting[m.id] === 'leaving' ? 'leaving' : ''} ${isEditing ? 'editing' : ''} ${replyingHere ? 'replying' : ''} ${flash === m.id ? 'flash' : ''}`}
+                  >
+                    {m.reply_to && (
+                      <div className="msg-quote-row">
+                        <ReplyQuote quoted={findQuoted(m.reply_to)} nameOf={nameOf} avatarOf={avatarOf} onJump={jumpTo} />
+                      </div>
+                    )}
                     <div className="msg-gutter">
                       {head ? <Avatar name={who.name} url={who.avatar} size={36} /> : <time className="msg-time-side">{time.format(new Date(m.created_at))}</time>}
                     </div>
@@ -450,7 +607,28 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
                           <time className="faint tiny">{time.format(new Date(m.created_at))}</time>
                         </div>
                       )}
-                      {m.body && <div className="msg-body"><RichBody body={m.body} nameOf={nameOf} meId={me.userId} /></div>}
+                      {isEditing ? (
+                        <EditBox
+                          initial={plainBody(m.body, nameOf)}
+                          saving={editing.saving}
+                          onSave={(t) => void saveEdit(m, t)}
+                          onCancel={() => {
+                            setEditing(null)
+                            input.current?.focus()
+                          }}
+                        />
+                      ) : (
+                        (m.body || m.edited_at) && (
+                          <div className="msg-body">
+                            <RichBody body={m.body} nameOf={nameOf} meId={me.userId} />
+                            {m.edited_at && (
+                              <span className="msg-edited" data-tip={`Editado ${longDate.format(new Date(m.edited_at))}, ${time.format(new Date(m.edited_at))}`}>
+                                (editado)
+                              </span>
+                            )}
+                          </div>
+                        )
+                      )}
                       {(m.attachments.length > 0 || embeds.length > 0) && (
                         <div className="msg-atts">
                           {m.attachments.map((a) => <AttachmentView key={a.path} a={a} onZoom={setZoom} />)}
@@ -469,17 +647,29 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
                           )}
                         </div>
                       )}
+                      <ReactionBar reactions={m.reactions} meId={me.userId} nameOf={nameOf} onToggle={(k, on) => react(m, k, on)} />
                     </div>
                     {deleting[m.id] === 'busy' && (
                       <span className="msg-deleting chip" role="status">
                         <span className="spinner" /> Borrando
                       </span>
                     )}
-                    {canDelete && !deleting[m.id] && (
+                    {!m.pending && !deleting[m.id] && !isEditing && (
                       <div className="msg-actions">
-                        <button className="btn ghost sm" onClick={() => void remove(m)}>
-                          <Trash2 size={13} /> Borrar
+                        <ReactionPicker reactions={m.reactions} meId={me.userId} onToggle={(k, on) => react(m, k, on)} up={index >= rows.length - 3 && index > 2} />
+                        <button className="btn ghost sm" onClick={() => startReply(m)}>
+                          <Reply size={13} /> Responder
                         </button>
+                        {mine && (
+                          <button className="btn ghost sm" onClick={() => (setReplyTo(null), setEditing({ id: m.id, saving: false }))}>
+                            <Pencil size={13} /> Editar
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button className="btn ghost sm" onClick={() => void remove(m)}>
+                            <Trash2 size={13} /> Borrar
+                          </button>
+                        )}
                       </div>
                     )}
                   </article>
@@ -492,6 +682,18 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
       </div>
 
       <form className="composer" onSubmit={(e) => (e.preventDefault(), void send())}>
+        {replyTo && (
+          <div className="composer-reply" role="status">
+            <Reply size={14} className="faint" />
+            <span className="tiny grow ellipsis">
+              Respondiendo a <strong>{nameOf(replyTo.author_id)}</strong>
+              <span className="faint"> · {snippet(replyTo, nameOf)}</span>
+            </span>
+            <button type="button" className="btn ghost sm" onClick={() => (setReplyTo(null), input.current?.focus())}>
+              <X size={13} /> Cancelar
+            </button>
+          </div>
+        )}
         {drafts.length > 0 && (
           <div className="composer-files">
             {drafts.map((d) => (
@@ -592,6 +794,16 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault()
                 void send()
+              } else if (e.key === 'Escape' && replyTo) {
+                e.preventDefault()
+                setReplyTo(null)
+              } else if (e.key === 'ArrowUp' && !text && drafts.length === 0) {
+                const last = [...(messages ?? [])].reverse().find((m) => m.author_id === me.userId && !m.pending)
+                if (last) {
+                  e.preventDefault()
+                  setReplyTo(null)
+                  setEditing({ id: last.id, saving: false })
+                }
               }
             }}
           />
@@ -600,7 +812,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
           </button>
         </div>
         <div className="composer-hint faint tiny">
-          <span>Enter envía · Shift+Enter nueva línea · @ menciona · hasta 50 MB por archivo</span>
+          <span>Enter envía · Shift+Enter nueva línea · @ menciona · Flecha arriba edita tu último mensaje</span>
           {text.length > MAX_BODY - 400 && <span className="mono">{text.length}/{MAX_BODY}</span>}
         </div>
       </form>

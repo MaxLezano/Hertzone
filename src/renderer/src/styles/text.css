@@ -214,3 +214,59 @@
 .mention-all-icon { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--bg-4); font-weight: 800; flex-shrink: 0; }
 @keyframes pop-in { from { opacity: 0; transform: translateY(4px); } }
 @media (prefers-reduced-motion: reduce) { .mention-pop { animation: none; } }
+
+/* ─── Respuestas ────────────────────────────────────────────────────────── */
+.msg-quote-row { grid-column: 1 / -1; display: grid; grid-template-columns: 3rem 1fr; gap: 0 0.75rem; margin-bottom: 0.15rem; }
+.msg-quote {
+  grid-column: 2; justify-self: start; display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%; min-width: 0;
+  padding: 0.1rem 0.5rem 0.1rem 0.35rem; border-radius: var(--r-sm); color: var(--text-2); text-align: left;
+  border-left: 2px solid var(--line-strong); transition: background var(--t-fast), border-color var(--t-fast);
+}
+button.msg-quote:hover { background: var(--bg-3); border-left-color: var(--accent); }
+.msg-quote .ellipsis { min-width: 0; }
+.msg-quote.gone { color: var(--text-3); font-style: italic; }
+.msg.reply.head { margin-top: 0.9rem; }
+.msg.replying { background: color-mix(in srgb, var(--signal) 8%, transparent); box-shadow: inset 2px 0 0 var(--signal); }
+.msg.flash { animation: msg-flash 1.6s var(--ease); }
+@keyframes msg-flash { 0%, 40% { background: color-mix(in srgb, var(--accent) 18%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .msg.flash { animation: none; background: color-mix(in srgb, var(--accent) 14%, transparent); } }
+
+.composer-reply {
+  display: flex; align-items: center; gap: 0.5rem; min-width: 0; margin-bottom: 0.4rem; padding: 0.25rem 0.25rem 0.25rem 0.6rem;
+  border-radius: var(--r-sm); background: var(--bg-2); border-left: 2px solid var(--signal);
+  animation: pop-in var(--t-fast) ease-out;
+}
+.composer-reply .grow { min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .composer-reply { animation: none; } }
+
+/* ─── Edición ───────────────────────────────────────────────────────────── */
+.msg-edited { margin-left: 0.35rem; font-size: 0.6875rem; color: var(--text-3); white-space: nowrap; cursor: default; }
+.msg.editing { background: color-mix(in srgb, var(--bg-2) 70%, transparent); }
+.msg-edit { margin-top: 0.15rem; }
+.msg-edit .composer-input {
+  display: block; width: 100%; padding: 0.45rem 0.6rem; border-radius: var(--r-md);
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); background: var(--bg-2);
+}
+.msg-edit .composer-input:disabled { opacity: 0.6; }
+.msg-edit-foot { display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; padding-top: 0.35rem; }
+.msg-edit-foot > .faint { margin-right: auto; }
+
+/* ─── Reacciones ────────────────────────────────────────────────────────── */
+.msg-actions { gap: 1px; }
+.msg:has(.msg-actions .menu) .msg-actions { display: flex; }
+.msg:has(.msg-actions .menu) { background: color-mix(in srgb, var(--bg-2) 70%, transparent); }
+.msg-actions .menu { min-width: 12.5rem; }
+.react-item svg { flex-shrink: 0; }
+.reactions { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.35rem; }
+.reaction {
+  display: inline-flex; align-items: center; gap: 0.35rem; height: 1.625rem; padding: 0 0.55rem;
+  border-radius: 99px; border: 1px solid var(--line); background: var(--bg-2); color: var(--text-2);
+  font-size: 0.75rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+.reaction:hover { border-color: var(--line-strong); color: var(--text); }
+.reaction.on { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--accent-text); }
+.reaction:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.react-corazon svg { color: #e0566b; }
+.react-fuego svg { color: #f08a3c; }
+.react-listo svg { color: var(--signal); }

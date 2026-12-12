@@ -92,6 +92,7 @@ supabase/functions   livekit-token, moderation
    - Tabla `messages` (con trigger que fija servidor, autor y fecha y limita a 10 mensajes cada 10 s).
    - Bucket `attachments` (50 MB por archivo) y sus políticas.
 7. `20261214000000_unread_mentions`: `messages.mentions`/`mention_all` (los fija el trigger desde `<@uuid>` y `<@todos>`, este último sólo moderadores+), tabla `channel_reads`, RPCs `mark_channel_read` y `unread_summary`.
+8. `20261215000000_edit_reply_reactions`: `messages.edited_at`/`reply_to` (el autor citado cuenta como mención), `extract_mentions`, RPC `edit_message` (sólo el autor), tabla `message_reactions` (tipos fijos `mas_uno`, `corazon`, `risa`, `fuego`, `listo`, `visto`, `duda`; 20 cada 10 s) en Realtime.
 
 ## Reglas de negocio
 
@@ -120,9 +121,9 @@ Funciona:
 - Canales de texto con adjuntos, YouTube embebido, visor con zoom y borrado con feedback.
 - Participantes de prueba.
 - No leídos por canal y por estación, línea de "Nuevos", menciones con autocompletado (@ y @todos), aviso con sonido, toast y parpadeo de la barra de tareas.
+- Editar mensajes (flecha arriba edita el último), responder con cita y salto al original, reacciones con iconos propios.
 
 Ideas pendientes (preguntar al usuario la prioridad antes de empezar):
-- Editar mensajes, responder y reacciones.
 - Vista previa de links genéricos (Open Graph), que necesitaría una edge function.
 - Cuotas de Storage: comprimir imágenes antes de subir, limpiar adjuntos viejos, bajar el límite de 50 MB.
 - Probar en la versión empaquetada: el YouTube embebido (Referer `https://com.hertzone.app/` en `src/main/index.ts`; si da Error 153, revisar eso) y el helper de audio.

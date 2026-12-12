@@ -21,16 +21,26 @@ export type Message = {
   mentions: string[]
   mention_all: boolean
   created_at: string
+  edited_at: string | null
+  reply_to: string | null
+  reactions: Reaction[]
   /** Sólo local: mensaje propio que todavía se está enviando. */
   pending?: boolean
 }
+
+export type ReactionKind = 'mas_uno' | 'corazon' | 'risa' | 'fuego' | 'visto' | 'listo' | 'duda'
+export type Reaction = { user_id: string; kind: ReactionKind }
 
 export const MAX_FILE_BYTES = 50 * 1024 * 1024
 export const MAX_FILES = 10
 export const MAX_BODY = 4000
 const BUCKET = 'attachments'
 const PAGE = 50
-const COLUMNS = 'id,channel_id,server_id,author_id,body,attachments,mentions,mention_all,created_at'
+const COLUMNS = 'id,channel_id,server_id,author_id,body,attachments,mentions,mention_all,created_at,edited_at,reply_to'
+const WITH_REACTIONS = `${COLUMNS},message_reactions(user_id,kind)`
+
+type Row = Omit<Message, 'reactions'> & { message_reactions?: Reaction[] }
+const fromRow = ({ message_reactions, ...m }: Row): Message => ({ ...m, reactions: message_reactions ?? [] })
 
 export const kindOf = (mime: string): 'image' | 'video' | 'audio' | 'file' =>
   mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : mime.startsWith('audio/') ? 'audio' : 'file'
@@ -142,23 +152,34 @@ export function signedUrl(path: string, download?: string): Promise<string | nul
 
 export const messagesApi = {
   page: async (channelId: string, before?: string): Promise<Message[]> => {
-    let q = supabase.from('messages').select(COLUMNS).eq('channel_id', channelId).order('created_at', { ascending: false }).limit(PAGE)
+    let q = supabase.from('messages').select(WITH_REACTIONS).eq('channel_id', channelId).order('created_at', { ascending: false }).limit(PAGE)
     if (before) q = q.lt('created_at', before)
-    const rows = unwrap(await q) as Message[]
-    return rows.reverse()
+    const rows = unwrap(await q) as Row[]
+    return rows.reverse().map(fromRow)
   },
   pageSize: PAGE,
-  send: async (channelId: string, body: string, attachments: Attachment[]): Promise<Message> =>
-    unwrap(
-      await supabase
-        .from('messages')
-        .insert({ channel_id: channelId, body, attachments })
-        .select(COLUMNS)
-        .single()
-    ) as Message,
+  /** Mensajes sueltos (los citados que no están cargados). */
+  byIds: async (ids: string[]): Promise<Message[]> =>
+    (unwrap(await supabase.from('messages').select(WITH_REACTIONS).in('id', ids)) as Row[]).map(fromRow),
+  send: async (channelId: string, body: string, attachments: Attachment[], replyTo: string | null): Promise<Message> =>
+    fromRow(
+      unwrap(
+        await supabase
+          .from('messages')
+          .insert({ channel_id: channelId, body, attachments, reply_to: replyTo })
+          .select(COLUMNS)
+          .single()
+      ) as Row
+    ),
+  edit: async (id: string, body: string): Promise<Omit<Message, 'reactions'>> =>
+    unwrap(await supabase.rpc('edit_message', { p_id: id, p_body: body })) as Omit<Message, 'reactions'>,
   remove: async (m: Message) => {
     unwrap(await supabase.from('messages').delete().eq('id', m.id))
     // Los adjuntos se borran en segundo plano: el mensaje ya desapareció para todos.
     if (m.attachments.length) void supabase.storage.from(BUCKET).remove(m.attachments.map((a) => a.path))
-  }
+  },
+  react: async (messageId: string, kind: ReactionKind) =>
+    unwrap(await supabase.from('message_reactions').insert({ message_id: messageId, kind })),
+  unreact: async (messageId: string, userId: string, kind: ReactionKind) =>
+    unwrap(await supabase.from('message_reactions').delete().match({ message_id: messageId, user_id: userId, kind }))
 }
