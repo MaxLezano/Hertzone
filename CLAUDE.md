@@ -24,7 +24,7 @@ Repo: https://github.com/MaxLezano/Hertzone (rama `main`).
   - Postgres con RLS; las acciones sensibles son RPCs `security definer`.
   - Realtime: `postgres_changes` y presencia privada por estación, en el canal `server:<id>`.
   - Storage: bucket privado `attachments`, con rutas `<server_id>/<channel_id>/<uuid>-<nombre>` y URLs firmadas de 1 h.
-  - Edge Functions: `livekit-token` y `moderation`.
+  - Edge Functions: `livekit-token`, `moderation` y `link-preview`.
 - LiveKit Cloud (`wss://hertzone-85203w8c.livekit.cloud`) con `livekit-client` y `@livekit/components-react`. En el servidor se usa `npm:livekit-server-sdk@2`.
 - Helper nativo `native/loopback` (C++, WASAPI process loopback excluyendo el árbol de procesos de Hertzone). Comparte el audio de la PC sin las voces de la llamada. Necesita Windows 10 2004 o superior.
 - Fuente Archivo variable (`@fontsource-variable/archivo/wdth.css`). Iconos de `lucide-react`.
@@ -47,7 +47,7 @@ src/renderer/src/
   shared/            supabase, errors (errorMessage en español), sound (sintetizador WebAudio), ui
   styles/            theme, base, components, layout, voice, settings, text
 supabase/migrations  ya están TODAS aplicadas en producción (ver la lista más abajo)
-supabase/functions   livekit-token, moderation
+supabase/functions   livekit-token, moderation, link-preview
 ```
 
 ## Comandos
@@ -122,9 +122,9 @@ Funciona:
 - Participantes de prueba.
 - No leídos por canal y por estación, línea de "Nuevos", menciones con autocompletado (@ y @todos), aviso con sonido, toast y parpadeo de la barra de tareas.
 - Editar mensajes (flecha arriba edita el último), responder con cita y salto al original, reacciones con iconos propios.
+- Vista previa de links genéricos (Open Graph): `link-preview` (sólo con sesión, 512 KB y 6 s como máximo, bloquea IPs privadas y redirecciones a ellas) y `LinkEmbed` en `Embeds.tsx` (esqueleto mientras carga; si el sitio no da título ni descripción, no se muestra nada).
 
 Ideas pendientes (preguntar al usuario la prioridad antes de empezar):
-- Vista previa de links genéricos (Open Graph), que necesitaría una edge function.
 - Cuotas de Storage: comprimir imágenes antes de subir, limpiar adjuntos viejos, bajar el límite de 50 MB.
 - Probar en la versión empaquetada: el YouTube embebido (Referer `https://com.hertzone.app/` en `src/main/index.ts`; si da Error 153, revisar eso) y el helper de audio.
 - Autoactualización y firma del instalador.

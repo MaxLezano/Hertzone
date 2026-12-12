@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, CornerUpLeft, Download, FileText, Paperclip, Pencil, Reply, Send, Trash2, X } from 'lucide-react'
-import { Lightbox, YouTubeEmbed, findEmbeds, type Zoom } from './Embeds'
+import { LinkEmbed, Lightbox, YouTubeEmbed, findEmbeds, type Zoom } from './Embeds'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { useFeedback } from '@/shared/ui/feedback'
@@ -635,6 +635,8 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
                           {embeds.map((e) =>
                             e.kind === 'youtube' ? (
                               <YouTubeEmbed key={e.url} url={e.url} id={e.id} start={e.start} />
+                            ) : e.kind === 'link' ? (
+                              <LinkEmbed key={e.url} url={e.url} />
                             ) : e.kind === 'video' ? (
                               <div key={e.url} className="att-media video" style={{ width: 440, aspectRatio: '16 / 9' }}>
                                 <video src={e.url} controls preload="metadata" />

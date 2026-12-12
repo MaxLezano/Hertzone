@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Download, ExternalLink, Minus, Play, Plus, Scan, X } from 'lucide-react'
+import { supabase } from '@/shared/supabase'
 
 // ─── Detección de links embebibles ──────────────────────────────────────────
 
@@ -8,6 +9,7 @@ export type Embed =
   | { kind: 'image'; url: string }
   | { kind: 'video'; url: string }
   | { kind: 'youtube'; url: string; id: string; start: number }
+  | { kind: 'link'; url: string }
 
 const URL_RE = /\bhttps?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)\]]/gi
 const IMAGE_RE = /\.(png|jpe?g|gif|webp|avif)(\?.*)?$/i
@@ -53,6 +55,7 @@ export function findEmbeds(text: string): Embed[] {
     if (yt) out.push({ kind: 'youtube', url, ...yt })
     else if (IMAGE_RE.test(url)) out.push({ kind: 'image', url })
     else if (VIDEO_RE.test(url)) out.push({ kind: 'video', url })
+    else out.push({ kind: 'link', url })
     if (out.length >= 3) break
   }
   return out
@@ -112,6 +115,72 @@ export function YouTubeEmbed({ url, id, start }: { url: string; id: string; star
           </button>
         )}
       </div>
+    </div>
+  )
+}
+
+// ─── Links genéricos (Open Graph) ──────────────────────────────────────────
+
+type Preview = { url: string; siteName: string | null; title: string | null; description: string | null; image: string | null }
+const previewCache = new Map<string, Promise<Preview | null>>()
+const fetchPreview = (url: string) => {
+  let p = previewCache.get(url)
+  if (!p) {
+    p = supabase.functions
+      .invoke<{ preview: Preview | null }>('link-preview', { body: { url } })
+      .then(({ data, error }) => {
+        // Si falló la red o la función, se permite reintentar en el próximo render.
+        if (error) previewCache.delete(url)
+        return data?.preview ?? null
+      })
+      .catch(() => (previewCache.delete(url), null))
+    previewCache.set(url, p)
+  }
+  return p
+}
+
+/** Tarjeta con sitio, título, descripción y miniatura. Si el sitio no da datos, no se muestra nada. */
+export function LinkEmbed({ url }: { url: string }) {
+  const [state, setState] = useState<{ loading: boolean; data: Preview | null }>({ loading: true, data: null })
+  const [imgOk, setImgOk] = useState(true)
+  useEffect(() => {
+    let alive = true
+    setState({ loading: true, data: null })
+    setImgOk(true)
+    void fetchPreview(url).then((data) => alive && setState({ loading: false, data }))
+    return () => {
+      alive = false
+    }
+  }, [url])
+
+  if (state.loading) {
+    return (
+      <div className="embed-link loading" role="status" aria-label="Cargando vista previa del link">
+        <div className="embed-link-text">
+          <span className="skeleton" style={{ width: '30%', height: 10 }} />
+          <span className="skeleton" style={{ width: '80%', height: 14 }} />
+          <span className="skeleton" style={{ width: '95%', height: 10 }} />
+        </div>
+        <span className="embed-link-thumb skeleton" />
+      </div>
+    )
+  }
+  const p = state.data
+  if (!p) return null
+  return (
+    <div className="embed-link">
+      <div className="embed-link-text">
+        {p.siteName && <span className="embed-source ellipsis">{p.siteName}</span>}
+        <a href={url} target="_blank" rel="noreferrer noopener" className="embed-title clamp-2">
+          {p.title ?? url}
+        </a>
+        {p.description && <p className="embed-desc clamp-3">{p.description}</p>}
+      </div>
+      {p.image && imgOk && (
+        <a href={url} target="_blank" rel="noreferrer noopener" className="embed-link-thumb" tabIndex={-1} aria-hidden>
+          <img src={p.image} alt="" loading="lazy" referrerPolicy="no-referrer" draggable={false} onError={() => setImgOk(false)} />
+        </a>
+      )}
     </div>
   )
 }
