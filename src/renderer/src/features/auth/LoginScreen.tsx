@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Lock, Monitor, Radio } from 'lucide-react'
 import { Emblem } from '@/brand/Emblem'
 import { Wordmark } from '@/brand/Logo'
@@ -19,6 +19,14 @@ function GoogleMark() {
 
 export function LoginScreen() {
   const [busy, setBusy] = useState(false)
+  const [version, setVersion] = useState<string | null>(null)
+  useEffect(() => {
+    let alive = true
+    void window.hertzone.update.version().then((v) => alive && setVersion(v))
+    return () => {
+      alive = false
+    }
+  }, [])
   const [error, setError] = useState<string | null>(null)
   const attempt = useRef(0)
 
@@ -59,7 +67,7 @@ export function LoginScreen() {
             <div><Lock size={16} /> Estaciones privadas: sólo entra quien invites</div>
           </div>
         </div>
-        <span className="faint tiny">Versión 0.1.0</span>
+        <span className="faint tiny">Versión {version ?? '…'}</span>
       </section>
       <section className="login-side">
         <div className="login-card">
@@ -69,7 +77,7 @@ export function LoginScreen() {
           </div>
           <button className="btn lg block google-btn" onClick={() => void login()} disabled={busy}>
             {busy ? <span className="spinner" /> : <GoogleMark />}
-            {busy ? 'Continúa en tu navegador…' : 'Continuar con Google'}
+            <span className="google-btn-label">{busy ? 'Continúa en tu navegador…' : 'Continuar con Google'}</span>
           </button>
           {busy && (
             <button className="btn ghost block" onClick={cancel}>

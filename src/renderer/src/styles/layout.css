@@ -122,7 +122,9 @@
 .login-features div { display: flex; align-items: center; gap: 0.6rem; color: var(--text-2); }
 .login-side { display: grid; place-items: center; padding: 2rem; }
 .login-card { width: min(23rem, 100%); display: flex; flex-direction: column; gap: 1.25rem; padding: 1.75rem; border-radius: var(--r-lg); background: var(--bg-2); border: 1px solid var(--line); animation: enter 300ms var(--ease); }
-.google-btn { background: #fff !important; color: #1f1f1f !important; border: 1px solid #dadce0 !important; }
+.google-btn { background: #fff !important; color: #1f1f1f !important; border: 1px solid #dadce0 !important; gap: 0.75rem; }
+/* Recorta la caja del texto a la altura de las mayúsculas para que quede centrado con el logo. */
+.google-btn-label { line-height: 1; text-box: trim-both cap alphabetic; }
 .google-btn:hover:not(:disabled) { background: #f4f5f7 !important; }
 
 /* Llamada en curso */
