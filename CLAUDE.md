@@ -151,7 +151,8 @@ Funciona:
   - Error al cargar estaciones muestra "Reintentar"; tema Papel usa `--accent-text` (`:root[data-theme=papel]`).
 - Agregado tras la revisión: pulsar para hablar global con tecla configurable (Ajustes > Atajos, `settings.pttKey`), aviso flotante de conexión (`ConnectionBanner`), chat lateral dentro de la llamada, prueba de audio antes de la primera llamada (`AudioCheckDialog`, `settings.audioChecked`), volumen por persona para todos desde el panel de gente, bandeja de menciones (`MentionsInbox`), vista automática "quien habla" desde 7 tarjetas, separadores del chat con estilo de dial.
 - Textos en voseo en toda la app y en las edge functions. Los mensajes de las funciones SQL siguen en "tú" en la base; `errorMessage` (`shared/errors.ts`) los traduce a voseo.
-- Pendientes de la revisión (no críticos): botones de la barra inferior sin texto bajo 1240 px, acciones de mensajes con teclado, subidas cancelables, re-render del chat por tecla, huecos SSRF menores en `link-preview`, presencia que confía en `payload.userId`.
+- Barra inferior: bajo 1240 px los botones usan un texto corto (`TxLabel` en `Transmitter.tsx`: "Pantalla", "Fuente", "Dejar", "Mantené V"), nunca sólo el icono; la columna derecha nunca se achica por debajo de su contenido (probado a 960 px, el mínimo de la ventana).
+- Pendientes de la revisión (no críticos): acciones de mensajes con teclado, subidas cancelables, re-render del chat por tecla, huecos SSRF menores en `link-preview`, presencia que confía en `payload.userId`.
 
 Ideas pendientes (preguntar al usuario la prioridad antes de empezar):
 - Migrar a un LiveKit propio en un VPS cuando haga falta (sólo cambian la URL y las claves).

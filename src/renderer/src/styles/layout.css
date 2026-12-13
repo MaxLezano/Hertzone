@@ -82,7 +82,7 @@
 .person .tag { margin-left: auto; }
 
 /* Transmisor */
-.transmitter { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 0.75rem; padding: 0 0.75rem; background: var(--bg-1); border-top: 1px solid var(--line); min-width: 0; }
+.transmitter { grid-column: 1 / -1; grid-row: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 0.75rem; padding: 0 0.75rem; background: var(--bg-1); border-top: 1px solid var(--line); min-width: 0; }
 .tx-status { font-size: 0.75rem; font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .tx-status.on-air { color: var(--live); }
 .tx-status.warn { color: var(--warning); }
@@ -97,7 +97,7 @@
 .tx-btn:disabled { opacity: 0.45; }
 .tx-btn.off { background: var(--danger-soft); color: var(--live); border-color: transparent; }
 .tx-btn.on { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-.tx-btn.talking { background: var(--signal); color: #04201d; border-color: transparent; }
+.tx-btn.talking { background: var(--signal); color: var(--accent-ink); border-color: transparent; }
 .tx-btn.leave { background: var(--live); color: #fff; border-color: transparent; }
 .tx-btn.leave:hover { background: color-mix(in srgb, var(--live) 85%, black); }
 .tx-group { display: inline-flex; }
@@ -136,10 +136,14 @@
 .call-banner svg { color: var(--live); }
 .call-banner:hover { border-color: var(--live); }
 
-/* Transmisor en ventanas angostas: los botones quedan sólo con icono (con tooltip). */
+/* Transmisor en ventanas angostas: los botones mantienen el texto, en su versión corta. */
+.tx-short { display: none; }
 @media (max-width: 1240px) {
-  .tx-call .tx-status { max-width: 14rem; }
-  .tx-btn .tx-label { display: none; }
+  .transmitter { grid-template-columns: minmax(0, 1fr) auto auto; gap: 0.5rem; }
+  .tx-long { display: none; }
+  .tx-short { display: inline; }
+  .tx-btn { padding: 0 0.65rem; gap: 0.4rem; }
+  .tx-controls, .tx-right { gap: 0.3rem; }
 }
 
 /* Ventana propia: la barra superior arrastra la ventana; lo interactivo no. */
@@ -156,6 +160,7 @@
 .tx-call { display: flex; align-items: center; gap: 0.5rem; min-width: 0; height: 2.5rem; padding: 0 0.75rem; border-radius: var(--r-md); background: var(--bg-2); border: 1px solid var(--line); }
 .tx-call.on-air { border-color: color-mix(in srgb, var(--live) 35%, transparent); }
 .tx-call .tx-status { color: var(--text-2); font-weight: 600; }
+@media (max-width: 1240px) { .tx-personal { gap: 0.3rem; } }
 
 /* Menú de cuenta en la barra superior */
 .account-btn { display: flex; align-items: center; gap: 0.5rem; height: 2.25rem; padding: 0 0.5rem 0 0.25rem; border-radius: var(--r-md); transition: background var(--t-fast); }

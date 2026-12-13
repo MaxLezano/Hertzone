@@ -129,25 +129,35 @@ function CallControls({ onSettings }: { onSettings: () => void }) {
     <>
       <div className="tx-group">
         <button className={`tx-btn ${isCameraEnabled ? 'on' : ''}`} onClick={() => void toggleCamera()} aria-pressed={isCameraEnabled} disabled={!voice.allowCamera} data-tip={voice.allowCamera ? 'Cámara' : 'La cámara no está permitida en este canal'}>
-          {isCameraEnabled ? <Video size={17} /> : <VideoOff size={17} />} <span className="tx-label">Cámara</span>
+          {isCameraEnabled ? <Video size={17} /> : <VideoOff size={17} />} Cámara
         </button>
         <DeviceMenu kind="videoinput" label="Cámara" onSettings={onSettings} />
       </div>
       {isScreenShareEnabled ? (
         <>
-          <button className="tx-btn" onClick={() => setPicker('switch')} disabled={busy} data-tip="Cambiar lo que compartes">
-            <Repeat size={16} /> <span className="tx-label">Cambiar fuente</span>
+          <button className="tx-btn" onClick={() => setPicker('switch')} disabled={busy} data-tip="Cambiar lo que compartís">
+            <Repeat size={16} /> <TxLabel long="Cambiar fuente" short="Fuente" />
           </button>
           <button className="tx-btn off" onClick={() => void stopShare()} data-tip="Dejar de compartir">
-            <MonitorOff size={16} /> <span className="tx-label">Dejar de compartir</span>
+            <MonitorOff size={16} /> <TxLabel long="Dejar de compartir" short="Dejar" />
           </button>
         </>
       ) : (
         <button className="tx-btn" onClick={() => setPicker('start')} disabled={busy || !voice.allowScreen} data-tip={voice.allowScreen ? 'Compartir pantalla' : 'Compartir pantalla no está permitido en este canal'}>
-          {busy ? <span className="spinner" /> : <MonitorUp size={17} />} <span className="tx-label">Compartir pantalla</span>
+          {busy ? <span className="spinner" /> : <MonitorUp size={17} />} <TxLabel long="Compartir pantalla" short="Pantalla" />
         </button>
       )}
       {picker && <ScreenSharePicker switching={picker === 'switch'} onPick={(c) => void share(c)} onCancel={() => setPicker(null)} />}
+    </>
+  )
+}
+
+/** Texto del botón: en ventanas angostas se usa la versión corta, nunca sólo el icono. */
+function TxLabel({ long, short }: { long: string; short: string }) {
+  return (
+    <>
+      <span className="tx-long">{long}</span>
+      <span className="tx-short">{short}</span>
     </>
   )
 }
@@ -196,7 +206,7 @@ export function Transmitter({ channelLabel, onTestAudio }: Props) {
             onMouseLeave={() => voice.talking && voice.setTalking(false)}
             aria-pressed={voice.talking}
           >
-            <Mic size={17} /> {voice.talking ? 'Hablando' : `Mantené ${pttKeyName(pttKey)} para hablar`}
+            <Mic size={17} /> {voice.talking ? 'Hablando' : <TxLabel long={`Mantené ${pttKeyName(pttKey)} para hablar`} short={`Mantené ${pttKeyName(pttKey)}`} />}
           </button>
         ) : (
           <div className="tx-group">
@@ -213,7 +223,7 @@ export function Transmitter({ channelLabel, onTestAudio }: Props) {
           </div>
         )}
         <button className={`tx-btn ${voice.deafened ? 'off' : ''}`} onClick={voice.toggleDeafen} aria-pressed={voice.deafened} data-tip="Ctrl+Shift+D">
-          {voice.deafened ? <HeadphoneOff size={17} /> : <Headphones size={17} />} <span className="tx-label">{voice.deafened ? 'Ensordecido' : 'Audio'}</span>
+          {voice.deafened ? <HeadphoneOff size={17} /> : <Headphones size={17} />} {voice.deafened ? 'Ensordecido' : 'Audio'}
         </button>
         </div>
         {voice.status === 'connecting' ? (
