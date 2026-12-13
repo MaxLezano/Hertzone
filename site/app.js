@@ -1,57 +1,49 @@
-// Sitio de descarga de Hertzone: dibuja el emblema y trae las versiones de GitHub Releases.
+// Sitio de descarga de Hertzone: logo animado, cuadro de capas 3D, construcción con el scroll y versiones de GitHub.
 const REPO = 'MaxLezano/Hertzone'
 const RELEASES_PAGE = `https://github.com/${REPO}/releases`
 const SVG_NS = 'http://www.w3.org/2000/svg'
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+const finePointer = window.matchMedia('(pointer: fine)').matches
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 
-// ─── Emblema (misma geometría que src/renderer/src/brand/Emblem.tsx) ───
+// ─── Emblema: H con travesaño de onda (misma geometría que src/renderer/src/brand/Emblem.tsx) ───
 function svgEl(tag, attrs) {
   const el = document.createElementNS(SVG_NS, tag)
   for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v))
   return el
 }
 
+const PERIOD = 22
 function drawEmblem(svg, index) {
   const size = Number(svg.dataset.size || 40)
   const mode = svg.dataset.mode || 'static'
-  const a = mode === 'idle' ? 6 : 7
+  const a = mode === 'idle' ? 11 : 12
   svg.setAttribute('viewBox', '0 0 64 64')
   svg.setAttribute('width', size)
   svg.setAttribute('height', size)
   svg.classList.add(`emblem-${mode}`)
-  // Arcos parabólicos de alto a/2; en x=32 la onda quieta cae a 0,32a por debajo del centro.
   svg.style.setProperty('--emblem-h', `${a / 2}px`)
-  svg.style.setProperty('--emblem-rest', `${0.32 * a}px`)
 
   const clipId = `emblem-clip-${index}`
   const defs = svgEl('defs', {})
   const clip = svgEl('clipPath', { id: clipId })
-  clip.append(svgEl('circle', { cx: 32, cy: 32, r: 21 }))
+  clip.append(svgEl('rect', { x: 15, y: 0, width: 34, height: 64 }))
   defs.append(clip)
   svg.append(defs)
 
-  for (let i = 0; i < 24; i++) {
-    const angle = (i * 15 * Math.PI) / 180
-    const major = i % 6 === 0
-    const [r1, r2] = major ? [29, 31.5] : [29.5, 31]
-    svg.append(svgEl('line', {
-      x1: 32 + r1 * Math.cos(angle), y1: 32 + r1 * Math.sin(angle),
-      x2: 32 + r2 * Math.cos(angle), y2: 32 + r2 * Math.sin(angle),
-      stroke: 'currentColor', 'stroke-width': 1.25, 'stroke-linecap': 'round', opacity: major ? 1 : 0.35
-    }))
-  }
-  svg.append(svgEl('circle', { cx: 32, cy: 32, r: 27, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.5 }))
-
-  let d = `M-20 32 q5 ${-a} 10 0`
-  for (let x = -10; x < 104; x += 10) d += ' t10 0'
+  const half = PERIOD / 2
+  const start = 32 - half / 2 - 2 * PERIOD
+  let d = `M${start} 32 q${half / 2} ${-a} ${half} 0`
+  for (let x = start + half; x < 64 + PERIOD; x += half) d += ` t${half} 0`
   const g = svgEl('g', { 'clip-path': `url(#${clipId})` })
-  g.append(svgEl('path', { class: 'emblem-wave', d, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 3, 'stroke-linecap': 'round' }))
+  g.append(svgEl('path', { class: 'emblem-wave', d, fill: 'none', stroke: 'var(--accent)', 'stroke-width': 5.5, 'stroke-linecap': 'round' }))
   svg.append(g)
-  svg.append(svgEl('circle', { class: 'emblem-dot', cx: 32, cy: 32, r: 2.5, fill: 'var(--signal)' }))
+  for (const x of [15, 49]) {
+    svg.append(svgEl('line', { x1: x, y1: 13, x2: x, y2: 51, stroke: 'currentColor', 'stroke-width': 7, 'stroke-linecap': 'round' }))
+  }
+  svg.append(svgEl('circle', { class: 'emblem-dot', cx: 32, cy: 32, r: 3.6, fill: 'currentColor' }))
 }
-
 document.querySelectorAll('[data-emblem]').forEach(drawEmblem)
-
-const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // ─── Título palabra por palabra ───
 document.querySelectorAll('[data-split]').forEach((el) => {
@@ -67,79 +59,120 @@ document.querySelectorAll('[data-split]').forEach((el) => {
   }))
 })
 
-// ─── Ondas de fondo de la portada ───
-const waves = [...document.querySelectorAll('.hero-waves .hw')]
-const waveSpec = [
-  { amp: 46, len: 360, speed: 0.00022, y: 300 },
-  { amp: 30, len: 240, speed: -0.00034, y: 320 },
-  { amp: 62, len: 520, speed: 0.00014, y: 280 }
-]
-function wavePathAt(t, { amp, len, speed, y }, sway) {
-  const phase = t * speed * Math.PI * 2
-  let d = ''
-  for (let x = 0; x <= 1440; x += 24) {
-    const env = 0.55 + 0.45 * Math.sin(x / 1440 * Math.PI)
-    const yy = y + sway + Math.sin((x / len) * Math.PI * 2 + phase) * amp * env
-    d += `${x === 0 ? 'M' : 'L'}${x} ${yy.toFixed(1)} `
+// ─── Formas de onda periódicas (se desplazan media vista sin costuras) ───
+/** Banda rellena desde una onda hasta abajo. width = 2 periodos de la vista para el desplazamiento. */
+function bandPath({ w, h, y, amp, period, phase = 0, harmonic = 0 }) {
+  let d = `M0 ${h} L0 ${y}`
+  for (let x = 0; x <= w; x += 8) {
+    const t = (x / period) * Math.PI * 2 + phase
+    const yy = y + Math.sin(t) * amp + Math.sin(t * 2 + phase * 1.7) * amp * harmonic
+    d += ` L${x} ${yy.toFixed(1)}`
   }
-  return d
+  return `${d} L${w} ${h} Z`
 }
-let heroVisible = true
-function drawWaves(t) {
-  const sway = Math.min(window.scrollY, 600) * 0.12
-  waves.forEach((p, i) => p.setAttribute('d', wavePathAt(t, waveSpec[i], sway * (i + 1) * 0.5)))
-}
-if (waves.length) {
-  drawWaves(0)
+// Bandas del cuadro: las del fondo más altas, las del frente más bajas (como papel cortado en capas).
+document.querySelectorAll('[data-band]').forEach((p) => {
+  const i = Number(p.dataset.band)
+  p.setAttribute('d', bandPath({ w: 800, h: 500, y: 150 + i * 52, amp: 26 - i * 2, period: 400 / (1 + (i % 2)), phase: i * 1.3, harmonic: 0.25 }))
+})
+document.querySelectorAll('[data-stratum]').forEach((p) => {
+  const i = Number(p.dataset.stratum)
+  p.setAttribute('d', bandPath({ w: 1600, h: 300, y: 90 + (i % 2) * 70, amp: 34 - (i % 2) * 10, period: 800 / (1 + (i % 2)), phase: i, harmonic: 0.2 }))
+})
+
+// ─── Cuadro de capas: se arma al cargar, sigue al mouse y se abre al bajar ───
+const depth = document.querySelector('[data-tilt]')
+const stage = depth?.querySelector('.depth-stage')
+const hero = document.querySelector('.hero')
+let tiltTarget = { x: 0, y: 0 }
+let tilt = { x: 0, y: 0 }
+let pointerInHero = false
+if (stage) {
+  requestAnimationFrame(() => requestAnimationFrame(() => stage.classList.add('built')))
   if (!reduceMotion) {
+    hero.addEventListener('pointermove', (e) => {
+      if (!finePointer) return
+      const r = depth.getBoundingClientRect()
+      pointerInHero = true
+      tiltTarget = { x: clamp((e.clientX - (r.left + r.width / 2)) / r.width, -1, 1), y: clamp((e.clientY - (r.top + r.height / 2)) / r.height, -1, 1) }
+    })
+    hero.addEventListener('pointerleave', () => (pointerInHero = false))
     const loop = (t) => {
-      if (heroVisible) drawWaves(t)
+      // Sin mouse, se balancea apenas solo para que se note la profundidad.
+      const target = pointerInHero ? tiltTarget : { x: Math.sin(t / 2600) * 0.45, y: Math.cos(t / 3400) * 0.3 }
+      tilt.x += (target.x - tilt.x) * 0.06
+      tilt.y += (target.y - tilt.y) * 0.06
+      stage.style.setProperty('--ry', `${(tilt.x * 12).toFixed(2)}deg`)
+      stage.style.setProperty('--rx', `${(-tilt.y * 8 + 4).toFixed(2)}deg`)
       requestAnimationFrame(loop)
     }
     requestAnimationFrame(loop)
-    new IntersectionObserver(([e]) => (heroVisible = e.isIntersecting)).observe(document.querySelector('.hero'))
   }
 }
 
-// ─── Aparición al hacer scroll (con escalonado entre hermanos) ───
-const revealIO = new IntersectionObserver((entries) => {
-  for (const e of entries) {
-    if (!e.isIntersecting) continue
-    e.target.classList.add('is-in')
-    revealIO.unobserve(e.target)
-    e.target.dispatchEvent(new CustomEvent('reveal'))
-  }
-}, { threshold: 0.18, rootMargin: '0px 0px -6% 0px' })
-function observeReveal(root = document) {
-  root.querySelectorAll('[data-reveal]:not(.is-in)').forEach((el) => {
-    const siblings = [...el.parentElement.children].filter((c) => c.hasAttribute('data-reveal'))
-    const idx = siblings.indexOf(el)
-    el.style.setProperty('--stagger', `${Math.min(idx, 5) * 90}ms`)
-    if (reduceMotion) el.classList.add('is-in')
-    else revealIO.observe(el)
-  })
-}
-observeReveal()
-
-// ─── Barra superior, progreso de lectura y sección actual ───
+// ─── Scroll: progreso, barra superior, parallax, construcción de bloques y línea de los pasos ───
 const topBar = document.querySelector('[data-top]')
 const steps = document.querySelector('[data-steps]')
+const parallax = [...document.querySelectorAll('[data-parallax]')]
+let builders = [...document.querySelectorAll('[data-build]')]
 let ticking = false
+
 function onScroll() {
   ticking = false
-  const max = document.documentElement.scrollHeight - innerHeight
+  const vh = innerHeight
+  const max = document.documentElement.scrollHeight - vh
   document.documentElement.style.setProperty('--scroll', max > 0 ? (scrollY / max).toFixed(4) : '0')
   topBar.classList.toggle('scrolled', scrollY > 8)
+
+  if (reduceMotion) return
+
+  // Capas de la portada: al bajar se separan (más profundidad) y se desplazan a distinta velocidad.
+  if (depth) {
+    const k = clamp(scrollY / vh, 0, 1.2)
+    depth.style.setProperty('--spread', (1 + k * 0.9).toFixed(3))
+    depth.style.setProperty('--lift', `${(-k * 1.4).toFixed(2)}rem`)
+  }
+  for (const el of parallax) {
+    const f = Number(el.dataset.parallax)
+    const host = el.closest('section') ?? document.body
+    const r = host.getBoundingClientRect()
+    el.style.transform = `translate3d(0, ${(-(r.top) * f).toFixed(1)}px, 0)`
+  }
+
+  // Cada bloque se arma mientras entra: de inclinado y al fondo a su lugar.
+  for (const el of builders) {
+    const r = el.getBoundingClientRect()
+    const p = clamp((vh - r.top) / (vh * 0.42), 0, 1)
+    el.style.setProperty('--p', p.toFixed(3))
+    if (p > 0.6 && !el.classList.contains('is-in')) {
+      el.classList.add('is-in')
+      el.dispatchEvent(new CustomEvent('reveal'))
+    }
+  }
+
   if (steps) {
     const r = steps.getBoundingClientRect()
-    const p = Math.min(1, Math.max(0, (innerHeight * 0.85 - r.top) / (r.height + innerHeight * 0.3)))
-    steps.style.setProperty('--steps', reduceMotion ? 1 : p.toFixed(3))
+    const p = clamp((vh * 0.85 - r.top) / (r.height + vh * 0.3), 0, 1)
+    steps.style.setProperty('--steps', p.toFixed(3))
   }
 }
-addEventListener('scroll', () => {
+function requestScroll() {
   if (!ticking) { ticking = true; requestAnimationFrame(onScroll) }
-}, { passive: true })
+}
+addEventListener('scroll', requestScroll, { passive: true })
+addEventListener('resize', requestScroll)
+function registerBuilders(root) {
+  const fresh = [...root.querySelectorAll('[data-build]')]
+  if (reduceMotion) fresh.forEach((el) => el.classList.add('is-in'))
+  builders = [...new Set([...builders, ...fresh])]
+  requestScroll()
+}
+registerBuilders(document)
 onScroll()
+if (reduceMotion) {
+  document.querySelectorAll('[data-build]').forEach((el) => el.classList.add('is-in'))
+  if (steps) steps.style.setProperty('--steps', 1)
+}
 
 const navLinks = [...document.querySelectorAll('[data-nav]')]
 const navIO = new IntersectionObserver((entries) => {
@@ -149,19 +182,35 @@ const navIO = new IntersectionObserver((entries) => {
 }, { rootMargin: '-45% 0px -50% 0px' })
 document.querySelectorAll('main section[id]').forEach((s) => navIO.observe(s))
 
-// ─── Luz que sigue al mouse en las tarjetas ───
-document.addEventListener('pointermove', (ev) => {
-  const card = ev.target.closest?.('[data-spot]')
-  if (!card) return
-  const r = card.getBoundingClientRect()
-  card.style.setProperty('--mx', `${ev.clientX - r.left}px`)
-  card.style.setProperty('--my', `${ev.clientY - r.top}px`)
-}, { passive: true })
+// ─── Tarjetas: se inclinan hacia el mouse y sus capas internas salen en relieve ───
+if (!reduceMotion && finePointer) {
+  let active = null
+  document.addEventListener('pointermove', (ev) => {
+    const card = ev.target.closest?.('[data-card]')
+    if (active && active !== card) {
+      active.classList.remove('tilting')
+      active.style.setProperty('--tx', '0deg')
+      active.style.setProperty('--ty', '0deg')
+      active = null
+    }
+    if (!card || !card.classList.contains('is-in')) return
+    active = card
+    const r = card.getBoundingClientRect()
+    const x = (ev.clientX - r.left) / r.width
+    const y = (ev.clientY - r.top) / r.height
+    card.classList.add('tilting')
+    card.style.setProperty('--mx', `${ev.clientX - r.left}px`)
+    card.style.setProperty('--my', `${ev.clientY - r.top}px`)
+    card.style.setProperty('--ty', `${((x - 0.5) * 9).toFixed(2)}deg`)
+    card.style.setProperty('--tx', `${((0.5 - y) * 7).toFixed(2)}deg`)
+  }, { passive: true })
+  document.addEventListener('pointerleave', () => active?.classList.remove('tilting'))
+}
 
-// ─── Maqueta de actualización: la descarga avanza cuando aparece ───
+// ─── Maqueta de actualización: la descarga avanza cuando la tarjeta se arma ───
 const upd = document.querySelector('.mock-update')
 if (upd) {
-  const card = upd.closest('[data-reveal]')
+  const card = upd.closest('[data-build]')
   const pct = upd.querySelector('[data-upd-pct]')
   const run = () => {
     const finish = () => {
@@ -232,7 +281,7 @@ function renderRelease(release, isLatest) {
     h('span', { class: 'release-date' }, formatDate(release.published_at)),
     exe ? h('a', { class: `btn sm${isLatest ? ' primary' : ''}`, href: exe.browser_download_url }, `Descargar (${formatSize(exe.size)})`) : null
   )
-  return h('article', { class: isLatest ? 'release latest' : 'release', 'data-reveal': '' }, head, renderNotes(release.body, version))
+  return h('article', { class: isLatest ? 'release latest' : 'release', 'data-build': '', 'data-card': '' }, head, renderNotes(release.body, version))
 }
 
 function showDownload(latest) {
@@ -279,7 +328,7 @@ async function loadReleases() {
     }
     showDownload(releases[0])
     box.replaceChildren(...releases.map((r, i) => renderRelease(r, i === 0)))
-    observeReveal(box)
+    registerBuilders(box)
   } catch {
     showError()
   }

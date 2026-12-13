@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Hertzone · Descargar para Windows</title>
   <meta name="description" content="Hertzone: voz, pantalla compartida con el audio de la PC y canales de texto para tu grupo. Descarga para Windows." />
-  <meta name="theme-color" content="#0a0c0f" />
+  <meta name="theme-color" content="#0c0b0a" />
   <link rel="icon" href="favicon.svg" type="image/svg+xml" />
   <link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="stylesheet" href="styles.css" />
@@ -18,7 +18,7 @@
   <header class="top" data-top>
     <div class="wrap top-row">
       <a class="brand" href="#" aria-label="Hertzone, inicio">
-        <svg class="emblem" data-emblem data-size="28" aria-hidden="true"></svg>
+        <svg class="emblem" data-emblem data-size="30" aria-hidden="true"></svg>
         <span class="wordmark">hert<span class="accent">z</span>one</span>
       </a>
       <nav class="top-nav" aria-label="Secciones">
@@ -33,14 +33,13 @@
   <main>
     <!-- Portada -->
     <section class="hero" id="descargar">
-      <svg class="hero-waves" viewBox="0 0 1440 600" preserveAspectRatio="none" aria-hidden="true">
-        <path class="hw hw-1" d="" />
-        <path class="hw hw-2" d="" />
-        <path class="hw hw-3" d="" />
-      </svg>
+      <div class="hero-strata" aria-hidden="true">
+        <svg class="stratum" data-parallax="0.18" viewBox="0 0 1600 300" preserveAspectRatio="none"><path data-stratum="0" /></svg>
+        <svg class="stratum" data-parallax="0.32" viewBox="0 0 1600 300" preserveAspectRatio="none"><path data-stratum="1" /></svg>
+      </div>
 
       <div class="wrap hero-grid">
-        <div class="hero-copy">
+        <div class="hero-copy" data-parallax="-0.06">
           <a class="pill" href="#versiones" data-latest-pill>
             <span class="pill-dot"></span>
             <span data-latest-pill-text>Para Windows 10 y 11</span>
@@ -66,13 +65,24 @@
           <p class="hint rise" style="--d: 640ms">Si ya la tenés instalada no hace falta bajarla de nuevo: se actualiza sola.</p>
         </div>
 
-        <div class="hero-visual" aria-hidden="true">
-          <div class="pulse"><i></i><i></i><i></i></div>
-          <div class="glow"></div>
-          <svg class="emblem emblem-big" data-emblem data-size="300" data-mode="idle"></svg>
-          <div class="freq">
-            <span class="freq-label">Señal</span>
-            <span class="freq-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <!-- Cuadro de capas: bandas de onda separadas en profundidad, con sombras -->
+        <div class="depth" data-tilt aria-hidden="true">
+          <div class="depth-stage">
+            <div class="layer layer-back" style="--z: 0"></div>
+            <div class="layer band" style="--z: 1; --c: #1d1a18"><svg viewBox="0 0 800 500" preserveAspectRatio="none"><path data-band="0" /></svg></div>
+            <div class="layer band" style="--z: 2; --c: #2a1f17"><svg viewBox="0 0 800 500" preserveAspectRatio="none"><path data-band="1" /></svg></div>
+            <div class="layer band" style="--z: 3; --c: #5a2c10"><svg viewBox="0 0 800 500" preserveAspectRatio="none"><path data-band="2" /></svg></div>
+            <div class="layer band" style="--z: 4; --c: #a8481a"><svg viewBox="0 0 800 500" preserveAspectRatio="none"><path data-band="3" /></svg></div>
+            <div class="layer band" style="--z: 5; --c: #ff8a2a"><svg viewBox="0 0 800 500" preserveAspectRatio="none"><path data-band="4" /></svg></div>
+            <div class="layer band" style="--z: 6; --c: #f9c49a"><svg viewBox="0 0 800 500" preserveAspectRatio="none"><path data-band="5" /></svg></div>
+            <div class="layer layer-mark" style="--z: 8">
+              <svg class="emblem emblem-hero" data-emblem data-size="220" data-mode="idle"></svg>
+            </div>
+            <div class="layer layer-chips" style="--z: 10">
+              <span class="float-chip c1"><span class="live-dot"></span>Juego · 4 en el aire</span>
+              <span class="float-chip c2"><b class="mini-av">BR</b>Pantalla de Bruno · 1440p 60</span>
+            </div>
+            <div class="layer layer-frame" style="--z: 11"></div>
           </div>
         </div>
       </div>
@@ -83,15 +93,15 @@
     <!-- Funciones -->
     <section class="section" id="funciones">
       <div class="wrap">
-        <div class="section-head" data-reveal>
+        <div class="section-head" data-build>
           <p class="eyebrow"><span class="eyebrow-n">01</span> Funciones</p>
           <h2>Todo lo que usa el grupo, en una sola app.</h2>
         </div>
 
         <div class="features">
           <!-- Mapa de canales -->
-          <article class="feature feature-wide" data-reveal data-spot>
-            <div class="feature-text">
+          <article class="feature feature-wide" data-build data-card>
+            <div class="feature-text" data-z="1">
               <span class="feature-k">Canales</span>
               <h3>Mapa de canales</h3>
               <p>
@@ -99,7 +109,7 @@
                 un punto viaja por el hilo hasta el canal nuevo. También hay vista de lista.
               </p>
             </div>
-            <div class="mock mock-map" aria-hidden="true">
+            <div class="mock mock-map" data-z="2" aria-hidden="true">
               <svg viewBox="0 0 520 240" preserveAspectRatio="none" class="map-threads">
                 <path class="thread" id="thread-a" d="M120 62 C 210 62, 200 170, 280 178" />
                 <path class="thread" d="M330 178 C 400 170, 390 62, 430 62" />
@@ -107,84 +117,101 @@
                 <path class="thread thread-live" d="M120 62 C 210 62, 200 170, 280 178" />
                 <circle r="5" class="map-dot"><animateMotion dur="2.8s" repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="spline" keySplines="0.45 0 0.2 1"><mpath href="#thread-a" /></animateMotion></circle>
               </svg>
-              <div class="map-card" style="left: 4%; top: 12%">
+              <div class="map-card" data-z="3" style="left: 4%; top: 12%">
                 <span class="map-name"><i class="sw" style="--c: var(--accent)"></i>Charla</span>
                 <span class="faces"><b>AN</b><b>BR</b><b>CA</b></span>
               </div>
-              <div class="map-card map-card-active" style="left: 42%; top: 58%">
+              <div class="map-card map-card-active" data-z="4" style="left: 42%; top: 58%">
                 <span class="map-name"><i class="sw" style="--c: var(--signal)"></i>Juego</span>
                 <span class="faces"><b>DI</b><b>EM</b><b class="arriving">FA</b></span>
               </div>
-              <div class="map-card" style="left: 72%; top: 12%">
-                <span class="map-name"><i class="sw" style="--c: var(--violet)"></i>Música</span>
+              <div class="map-card" data-z="3" style="left: 72%; top: 12%">
+                <span class="map-name"><i class="sw" style="--c: var(--amber)"></i>Música</span>
                 <span class="faces muted-faces">Vacío</span>
               </div>
             </div>
           </article>
 
           <!-- Llamada -->
-          <article class="feature" data-reveal data-spot>
-            <div class="mock mock-call" aria-hidden="true">
-              <div class="tile tile-screen">
+          <article class="feature" data-build data-card>
+            <div class="mock mock-call" data-z="2" aria-hidden="true">
+              <div class="tile tile-screen" data-z="3">
                 <span class="screen-bars"><i></i><i></i><i></i><i></i><i></i></span>
-                <span class="tile-tag"><span class="live-dot"></span>Pantalla de Bruno · 1080p 60</span>
+                <span class="tile-tag"><span class="live-dot"></span>Pantalla de Bruno · 1440p 60</span>
               </div>
               <div class="tile t1"><b>AN</b></div>
               <div class="tile t2"><b>BR</b></div>
               <div class="tile t3"><b>CA</b></div>
             </div>
-            <span class="feature-k">Voz y pantalla</span>
-            <h3>Pantalla con el audio de la PC</h3>
-            <p>
+            <span class="feature-k" data-z="1">Voz y pantalla</span>
+            <h3 data-z="1">Pantalla con el audio de la PC</h3>
+            <p data-z="1">
               Compartí una ventana o la pantalla entera hasta 1440p a 60 cuadros, con el sonido de la PC
               pero sin las voces de la llamada: nadie se escucha a sí mismo de rebote.
             </p>
           </article>
 
           <!-- Texto -->
-          <article class="feature" data-reveal data-spot>
-            <div class="mock mock-text" aria-hidden="true">
-              <div class="msg m1"><b class="av">CA</b><div><span class="who">Carla</span><p>Esta noche a las 22 entramos al canal de Juego?</p><span class="reactions"><i>+1 · 4</i><i>Listo · 2</i></span></div></div>
+          <article class="feature" data-build data-card>
+            <div class="mock mock-text" data-z="2" aria-hidden="true">
+              <div class="msg m1" data-z="3"><b class="av">CA</b><div><span class="who">Carla</span><p>Esta noche a las 22 entramos al canal de Juego?</p><span class="reactions"><i>+1 · 4</i><i>Listo · 2</i></span></div></div>
               <div class="typing"><b class="av">DI</b><span class="dots"><i></i><i></i><i></i></span></div>
-              <div class="msg m2"><b class="av">DI</b><div><span class="who">Diego</span><p><span class="mention">@Carla</span> dale, llevo el mapa nuevo.</p></div></div>
+              <div class="msg m2" data-z="4"><b class="av">DI</b><div><span class="who">Diego</span><p><span class="mention">@Carla</span> dale, llevo el mapa nuevo.</p></div></div>
             </div>
-            <span class="feature-k">Texto</span>
-            <h3>Canales de texto</h3>
-            <p>
+            <span class="feature-k" data-z="1">Texto</span>
+            <h3 data-z="1">Canales de texto</h3>
+            <p data-z="1">
               Adjuntos, videos de YouTube dentro del chat, menciones con aviso, respuestas con cita,
               edición y reacciones. Los no leídos se marcan por canal.
             </p>
           </article>
 
           <!-- Roles -->
-          <article class="feature" data-reveal data-spot>
-            <div class="mock mock-roles" aria-hidden="true">
-              <div class="role"><span class="chip c-owner">Dueño</span><span>Edita y borra la estación</span></div>
-              <div class="role"><span class="chip c-admin">Admin</span><span>Canales, invitaciones, roles</span></div>
-              <div class="role"><span class="chip c-mod">Moderador</span><span>Mueve y desconecta de la voz</span></div>
-              <div class="role"><span class="chip">Miembro</span><span>Habla, escribe, comparte</span></div>
+          <article class="feature" data-build data-card>
+            <div class="mock mock-roles" data-z="2" aria-hidden="true">
+              <div class="role" data-z="3"><span class="chip c-owner">Dueño</span><span>Edita y borra la estación</span></div>
+              <div class="role" data-z="3"><span class="chip c-admin">Admin</span><span>Canales, invitaciones, roles</span></div>
+              <div class="role" data-z="3"><span class="chip c-mod">Moderador</span><span>Mueve y desconecta de la voz</span></div>
+              <div class="role" data-z="3"><span class="chip">Miembro</span><span>Habla, escribe, comparte</span></div>
             </div>
-            <span class="feature-k">Orden</span>
-            <h3>Roles y moderación</h3>
-            <p>
+            <span class="feature-k" data-z="1">Orden</span>
+            <h3 data-z="1">Roles y moderación</h3>
+            <p data-z="1">
               Estaciones privadas a las que sólo entra quien invites. Cada canal tiene sus reglas:
               escenario, sólo escuchar, límite de gente, cámara y pantalla permitidas.
             </p>
           </article>
 
           <!-- Actualizaciones -->
-          <article class="feature" data-reveal data-spot>
-            <div class="mock mock-update" aria-hidden="true">
-              <div class="upd-row"><span class="upd-title">Descargando la versión nueva</span><span class="upd-pct" data-upd-pct>0 %</span></div>
-              <div class="upd-bar"><span></span></div>
-              <span class="btn sm primary fake-btn">Actualizar y reiniciar</span>
+          <article class="feature" data-build data-card>
+            <div class="mock mock-update" data-z="2" aria-hidden="true">
+              <div class="upd-row" data-z="3"><span class="upd-title">Descargando la versión nueva</span><span class="upd-pct" data-upd-pct>0 %</span></div>
+              <div class="upd-bar" data-z="3"><span></span></div>
+              <span class="btn sm primary fake-btn" data-z="4">Actualizar y reiniciar</span>
             </div>
-            <span class="feature-k">Mantenimiento</span>
-            <h3>Se actualiza sola</h3>
-            <p>
+            <span class="feature-k" data-z="1">Mantenimiento</span>
+            <h3 data-z="1">Se actualiza sola</h3>
+            <p data-z="1">
               Busca versiones nuevas al abrirse y cada 4 horas, las baja en segundo plano y se instala al cerrar.
               Si estás en una llamada, te pregunta antes.
             </p>
+          </article>
+
+          <!-- Pulsar para hablar -->
+          <article class="feature feature-wide feature-flip" data-build data-card>
+            <div class="mock mock-ptt" data-z="2" aria-hidden="true">
+              <span class="ptt-key" data-z="4">V</span>
+              <span class="ptt-wave" data-z="3"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+              <span class="ptt-label" data-z="3"><span class="live-dot"></span>Hablando</span>
+            </div>
+            <div class="feature-text" data-z="1">
+              <span class="feature-k">Juego</span>
+              <h3>Pulsar para hablar, también en el juego</h3>
+              <p>
+                Elegí una tecla o un botón lateral del mouse y mantenelo para hablar, aunque estés con el juego
+                en primer plano. Mientras escribís en Hertzone, la tecla no te abre el micrófono.
+              </p>
+            </div>
           </article>
         </div>
       </div>
@@ -193,43 +220,43 @@
     <!-- Instalar -->
     <section class="section" id="instalar">
       <div class="wrap">
-        <div class="section-head" data-reveal>
+        <div class="section-head" data-build>
           <p class="eyebrow"><span class="eyebrow-n">02</span> Instalar</p>
           <h2>Cuatro pasos y estás adentro.</h2>
         </div>
         <ol class="steps" data-steps>
-          <li data-reveal data-spot>
-            <span class="step-n">1</span>
-            <h3>Descargá el instalador</h3>
-            <p>Es un solo archivo, <code data-file-name>Hertzone-Setup.exe</code>, de unos <span data-file-size>125 MB</span>.</p>
+          <li data-build data-card>
+            <span class="step-n" data-z="3">1</span>
+            <h3 data-z="1">Descargá el instalador</h3>
+            <p data-z="1">Es un solo archivo, <code data-file-name>Hertzone-Setup.exe</code>, de unos <span data-file-size>125 MB</span>.</p>
           </li>
-          <li data-reveal data-spot>
-            <span class="step-n">2</span>
-            <h3>Abrilo y aceptá el aviso</h3>
-            <p>
+          <li data-build data-card>
+            <span class="step-n" data-z="3">2</span>
+            <h3 data-z="1">Abrilo y aceptá el aviso</h3>
+            <p data-z="1">
               Windows puede mostrar "Windows protegió tu PC" porque el instalador todavía no está firmado.
               Tocá <strong>Más información</strong> y después <strong>Ejecutar de todas formas</strong>.
             </p>
           </li>
-          <li data-reveal data-spot>
-            <span class="step-n">3</span>
-            <h3>Entrá con Google</h3>
-            <p>Se abre tu navegador para elegir la cuenta. Hertzone sólo usa tu nombre, correo y foto.</p>
+          <li data-build data-card>
+            <span class="step-n" data-z="3">3</span>
+            <h3 data-z="1">Entrá con Google</h3>
+            <p data-z="1">Se abre tu navegador para elegir la cuenta. Hertzone sólo usa tu nombre, correo y foto.</p>
           </li>
-          <li data-reveal data-spot>
-            <span class="step-n">4</span>
-            <h3>Unite a la estación</h3>
-            <p>Pedile a quien la administra que te invite por tu Gmail o que te pase el link de invitación.</p>
+          <li data-build data-card>
+            <span class="step-n" data-z="3">4</span>
+            <h3 data-z="1">Unite a la estación</h3>
+            <p data-z="1">Pedile a quien la administra que te invite por tu Gmail o que te pase el link de invitación.</p>
           </li>
         </ol>
-        <p class="req" data-reveal>Requisitos: Windows 10 versión 2004 o superior, de 64 bits. El audio de la PC al compartir pantalla necesita esa versión como mínimo.</p>
+        <p class="req" data-build>Requisitos: Windows 10 versión 2004 o superior, de 64 bits. El audio de la PC al compartir pantalla necesita esa versión como mínimo.</p>
       </div>
     </section>
 
     <!-- Versiones -->
     <section class="section" id="versiones">
       <div class="wrap">
-        <div class="section-head" data-reveal>
+        <div class="section-head" data-build>
           <p class="eyebrow"><span class="eyebrow-n">03</span> Versiones</p>
           <h2>Qué cambió en cada versión.</h2>
         </div>
@@ -241,9 +268,13 @@
     </section>
 
     <!-- Cierre -->
-    <section class="outro" data-reveal>
-      <div class="wrap outro-inner">
-        <svg class="emblem" data-emblem data-size="56" data-mode="idle" aria-hidden="true"></svg>
+    <section class="outro">
+      <div class="outro-strata" aria-hidden="true">
+        <svg class="stratum" data-parallax="-0.12" viewBox="0 0 1600 300" preserveAspectRatio="none"><path data-stratum="2" /></svg>
+        <svg class="stratum" data-parallax="-0.22" viewBox="0 0 1600 300" preserveAspectRatio="none"><path data-stratum="3" /></svg>
+      </div>
+      <div class="wrap outro-inner" data-build>
+        <svg class="emblem" data-emblem data-size="72" data-mode="idle" aria-hidden="true"></svg>
         <h2>Tu grupo ya está en la frecuencia.</h2>
         <a class="btn primary lg dl-btn" href="https://github.com/MaxLezano/Hertzone/releases/latest" data-download-link>
           <span class="dl-icon" aria-hidden="true">
