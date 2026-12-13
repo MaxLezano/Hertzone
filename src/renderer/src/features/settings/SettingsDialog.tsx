@@ -3,7 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { FlaskConical, Info, Keyboard, ListOrdered, Mic, Palette, Send, SlidersHorizontal, User, Users, Volume2, X } from 'lucide-react'
 import { useLayer, trapFocus } from '@/shared/ui/Modal'
 import { StationMark } from '@/shared/ui/Avatar'
-import type { Server } from '@/features/servers/serverApi'
+import { stationIconUrl, type Server } from '@/features/servers/serverApi'
 import type { Channel } from '@/features/channels/useChannels'
 import { ChannelsSection, GeneralSection, InviteSection, MembersSection } from '@/features/servers/stationSections'
 import { DEMO_ENABLED } from '@/features/dev/demo'
@@ -75,7 +75,7 @@ export function SettingsDialog(p: Props) {
                 Estación
               </span>
               <div className="row small strong" style={{ gap: 8, padding: '0 0.6rem 0.4rem', minWidth: 0 }}>
-                <StationMark id={p.server.id} name={p.server.name} size={20} />
+                <StationMark id={p.server.id} name={p.server.name} size={20} icon={stationIconUrl(p.server.icon_path)} />
                 <span className="ellipsis">{p.server.name}</span>
               </div>
               {STATION.map(item)}

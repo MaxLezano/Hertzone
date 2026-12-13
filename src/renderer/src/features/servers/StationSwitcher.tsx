@@ -3,7 +3,7 @@ import { ChevronDown, Inbox, Link2, Plus } from 'lucide-react'
 import { Menu } from '@/shared/ui/Menu'
 import { StationMark } from '@/shared/ui/Avatar'
 import { Skeleton } from '@/shared/ui/Skeleton'
-import type { Server } from './serverApi'
+import { stationIconUrl, type Server } from './serverApi'
 import type { UnreadCount } from '@/features/text/useUnread'
 import { UnreadBadges } from '@/features/channels/ChannelCard'
 
@@ -47,7 +47,7 @@ export function StationSwitcher(p: Props) {
       placement="down-left"
       trigger={({ toggle, open }) => (
         <button className="station-btn" onClick={toggle} aria-haspopup="menu" aria-expanded={open}>
-          {p.selected ? <StationMark id={p.selected.id} name={p.selected.name} /> : null}
+          {p.selected ? <StationMark id={p.selected.id} name={p.selected.name} icon={stationIconUrl(p.selected.icon_path)} /> : null}
           <span className="label">Estación</span>
           <span className="ellipsis strong">{p.selected?.name ?? 'Ninguna'}</span>
           {p.selected?.id === p.voiceServerId && <span className="live-dot" aria-label="En llamada" />}
@@ -71,7 +71,7 @@ export function StationSwitcher(p: Props) {
               className={`station-item ${s.id === p.selected?.id ? 'on' : ''}`}
               onClick={() => (close(), p.onSelect(s.id))}
             >
-              <StationMark id={s.id} name={s.name} />
+              <StationMark id={s.id} name={s.name} icon={stationIconUrl(s.icon_path)} />
               <span className="ellipsis">{s.name}</span>
               {s.id === p.voiceServerId && <span className="live-dot" aria-label="En llamada" />}
               <UnreadBadges unread={p.unread[s.id]} compact />

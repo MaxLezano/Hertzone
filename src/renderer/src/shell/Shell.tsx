@@ -15,6 +15,10 @@ import { ChannelEditor } from '@/features/channels/ChannelEditor'
 import { channelNumber } from '@/features/channels/channelMeta'
 import { useInvitations } from '@/features/invitations/useInvitations'
 import { InvitationsDialog } from '@/features/invitations/InvitationsDialog'
+import { useFriends } from '@/features/friends/useFriends'
+import { friendsApi } from '@/features/friends/friendsApi'
+import { FriendsDialog } from '@/features/friends/FriendsDialog'
+import { InviteDialog } from '@/features/servers/InviteDialog'
 import { usePresence, type Me } from '@/features/presence/usePresence'
 import { PeoplePanel, type PersonActions } from '@/features/presence/PeoplePanel'
 import { PersonDropProvider } from '@/features/presence/personDrag'
@@ -41,6 +45,8 @@ type Dialog =
   | { kind: 'create' }
   | { kind: 'join'; link?: string }
   | { kind: 'invitations' }
+  | { kind: 'friends' }
+  | { kind: 'invite' }
   | { kind: 'settings'; tab: SettingsTab }
   | null
 
@@ -118,6 +124,7 @@ export function Shell({ session }: { session: Session }) {
   const onInvitationsError = useCallback((m: string) => toast(m, 'error'), [toast])
   const { invitations, loaded: invitationsLoaded, respond } = useInvitations(email, onInvitationsError)
   const [dialog, setDialog] = useState<Dialog>(null)
+  const friends = useFriends(me.userId)
   const [editor, setEditor] = useState<EditorState>(null)
   const [callView, setCallView] = useState<'stage' | 'map'>('stage')
   /** Chat lateral dentro de la llamada (un canal de texto de la misma estación). */
@@ -243,6 +250,16 @@ export function Shell({ session }: { session: Session }) {
     void voice.join(c)
   }
 
+  // Aviso de solicitudes de amistad nuevas.
+  const prevRequests = useRef<number | null>(null)
+  useEffect(() => {
+    if (!friends.loaded) return
+    if (prevRequests.current !== null && friends.incoming.length > prevRequests.current) {
+      toast(`${friends.incoming[friends.incoming.length - 1]?.display_name ?? 'Alguien'} te pidió amistad`, 'info')
+    }
+    prevRequests.current = friends.incoming.length
+  }, [friends.incoming, friends.loaded, toast])
+
   // Aviso de invitaciones nuevas.
   const prevInvites = useRef<number | null>(null)
   useEffect(() => {
@@ -326,6 +343,13 @@ export function Shell({ session }: { session: Session }) {
       serverApi
         .setRole(selected.id, userId, role)
         .then(() => toast(`Rol de ${name} actualizado`, 'success'))
+        .catch((e) => toast(errorMessage(e), 'error'))
+    },
+    addFriend: (userId, name) => {
+      friendsApi
+        .requestById(userId)
+        .then((r) => toast(r === 'accepted' ? `${name} ahora es tu amigo` : `Solicitud de amistad enviada a ${name}`, 'success'))
+        .then(() => friends.reload())
         .catch((e) => toast(errorMessage(e), 'error'))
     },
     kick: async (userId, name) => {
@@ -517,6 +541,7 @@ export function Shell({ session }: { session: Session }) {
           onTravelEnd={() => setTravelDone(true)}
           onEdit={(c) => setEditor({ channel: c })}
           onCreate={() => setEditor({ channel: null })}
+          onInvite={() => setDialog({ kind: 'invite' })}
           unread={unread.forChannel}
         />
       </>
@@ -556,6 +581,8 @@ export function Shell({ session }: { session: Session }) {
         }
         pendingInvites={invitations.length}
         onInvitations={() => setDialog({ kind: 'invitations' })}
+        friendRequests={friends.incoming.length}
+        onFriends={() => setDialog({ kind: 'friends' })}
         onSettings={() => setDialog({ kind: 'settings', tab: 'account' })}
         switcher={
           <StationSwitcher
@@ -584,6 +611,8 @@ export function Shell({ session }: { session: Session }) {
         myId={me.userId}
         myRank={myRank}
         actions={personActions}
+        friendState={(id) => friends.stateOf.get(id)}
+        canBefriend={(id) => !isDemoId(id)}
       />
 
       <Transmitter channelLabel={channelLabel} onTestAudio={() => setDialog({ kind: 'settings', tab: 'voice' })} />
@@ -591,6 +620,10 @@ export function Shell({ session }: { session: Session }) {
       {dialog?.kind === 'create' && <CreateServerDialog onClose={() => setDialog(null)} onCreated={(id) => void openServer(id)} />}
       {dialog?.kind === 'join' && (
         <JoinServerDialog initialLink={dialog.link} onClose={() => setDialog(null)} onJoined={(id) => void openServer(id)} />
+      )}
+      {dialog?.kind === 'friends' && <FriendsDialog data={friends} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'invite' && selected && (
+        <InviteDialog server={selected} canInvite={myRank >= 2} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === 'invitations' && (
         <InvitationsDialog

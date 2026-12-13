@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, Copy, Crown, Globe, Lock, LogOut, Pencil, Plus, RefreshCw, Send, ShieldBan, Trash2, UserMinus } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, Copy, Crown, Globe, ImagePlus, Check, UserPlus, Lock, LogOut, Pencil, Plus, RefreshCw, Send, ShieldBan, Trash2, UserMinus } from 'lucide-react'
 import { Switch } from '@/shared/ui/Switch'
-import { Avatar } from '@/shared/ui/Avatar'
+import { Avatar, StationMark } from '@/shared/ui/Avatar'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { useFeedback } from '@/shared/ui/feedback'
 import { errorMessage } from '@/shared/errors'
 import { COLORS, ICONS, KINDS, VOICE_MODES, channelNumber } from '@/features/channels/channelMeta'
 import type { Channel } from '@/features/channels/useChannels'
-import { inviteLink, serverApi, type Ban, type Member, type PendingInvite, type Role, type Server } from './serverApi'
+import { inviteLink, serverApi, stationIconUrl, type Ban, type FriendInviteState, type Member, type PendingInvite, type Role, type Server } from './serverApi'
 import { ROLE_LABEL, ROLE_RANK, assignableRoles, outranks } from './roles'
 
 /** Ejecuta una acción marcando cuál está ocupada; muestra el error como aviso. */
@@ -47,6 +47,59 @@ function ListSkeleton({ rows = 3 }: { rows?: number }) {
 
 // ─── Invitar ─────────────────────────────────────────────────────────────────
 
+/** Tus amigos con un botón para invitarlos a la estación. */
+function FriendInvites({ server, onInvited }: { server: Server; onInvited: () => void }) {
+  const { busy, run } = useBusy()
+  const [friends, setFriends] = useState<FriendInviteState[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(() => {
+    setError(null)
+    void serverApi
+      .friendsFor(server.id)
+      .then(setFriends)
+      .catch((e) => (setFriends([]), setError(errorMessage(e))))
+  }, [server.id])
+  useEffect(load, [load])
+
+  const invite = (f: FriendInviteState) =>
+    void run(`friend:${f.user_id}`, () => serverApi.inviteFriend(server.id, f.user_id), `Invitación enviada a ${f.display_name}`).then(
+      (ok) => ok && (load(), onInvited())
+    )
+
+  return (
+    <div className="settings-card">
+      <span className="label">Tus amigos</span>
+      {!friends ? (
+        <ListSkeleton rows={2} />
+      ) : error ? (
+        <div className="row" style={{ marginTop: 6 }}>
+          <p className="error-text small grow">{error}</p>
+          <button className="btn sm" onClick={load}>Reintentar</button>
+        </div>
+      ) : friends.length === 0 ? (
+        <p className="faint small" style={{ marginTop: 6 }}>Todavía no tenés amigos agregados. Sumalos desde Amigos, en la barra superior.</p>
+      ) : (
+        friends.map((f) => (
+          <div key={f.user_id} className="member">
+            <Avatar name={f.display_name} url={f.avatar_url} size={30} />
+            <span className="grow ellipsis strong">{f.display_name}</span>
+            {f.state === 'member' ? (
+              <span className="friend-state faint small"><Check size={14} /> Ya está</span>
+            ) : f.state === 'invited' ? (
+              <span className="friend-state faint small"><Send size={14} /> Invitado</span>
+            ) : (
+              <button className="btn sm" disabled={!!busy} onClick={() => invite(f)}>
+                <Spin on={busy === `friend:${f.user_id}`}><UserPlus size={14} /></Spin> Invitar
+              </button>
+            )}
+          </div>
+        ))
+      )}
+    </div>
+  )
+}
+
 export function InviteSection({ server, isOwner }: { server: Server; isOwner: boolean }) {
   const { toast } = useFeedback()
   const { busy, run } = useBusy()
@@ -78,11 +131,12 @@ export function InviteSection({ server, isOwner }: { server: Server; isOwner: bo
 
   return (
     <>
+      {isOwner && <FriendInvites server={server} onInvited={load} />}
       {isOwner ? (
         <form className="settings-card stack" onSubmit={(e) => (e.preventDefault(), void invite())}>
           <span className="label">Invitar por Gmail</span>
           <div className="row">
-            <input className="input" type="email" autoFocus value={email} placeholder="amigo@gmail.com" onChange={(e) => setEmail(e.target.value)} />
+            <input className="input" type="email" value={email} placeholder="amigo@gmail.com" onChange={(e) => setEmail(e.target.value)} />
             <button className="btn primary" disabled={busy === 'invite' || !email.trim()}>
               <Spin on={busy === 'invite'}><Send size={16} /></Spin> Invitar
             </button>
@@ -348,9 +402,41 @@ export function GeneralSection({ server, isOwner, onLeave, onDeleted, onChanged 
   }
 
   const save = (key: string, fn: () => Promise<unknown>, ok?: string) => void run(key, fn, ok).then((done) => done && onChanged())
+  const fileInput = useRef<HTMLInputElement>(null)
+  const pickIcon = (file: File | undefined) => file && save('icon', () => serverApi.setIcon(server, file), 'Imagen actualizada')
 
   return (
     <>
+      <div className="settings-card">
+        <span className="label">Imagen de la estación</span>
+        <div className="row" style={{ gap: 14, marginTop: 8 }}>
+          <span className={`icon-preview ${busy === 'icon' ? 'busy' : ''}`}>
+            <StationMark id={server.id} name={server.name} size={64} icon={stationIconUrl(server.icon_path)} />
+            {busy === 'icon' && <span className="spinner" />}
+          </span>
+          <div className="grow stack" style={{ gap: 8 }}>
+            <p className="faint small">Se recorta en un cuadrado. PNG, JPG, WebP o GIF (sin animación).</p>
+            <div className="row" style={{ gap: 6 }}>
+              <button className="btn sm" disabled={!!busy} onClick={() => fileInput.current?.click()}>
+                <ImagePlus size={14} /> {server.icon_path ? 'Cambiar imagen' : 'Subir imagen'}
+              </button>
+              {server.icon_path && (
+                <button className="btn ghost sm" disabled={!!busy} onClick={() => save('icon-remove', () => serverApi.removeIcon(server), 'Imagen quitada')}>
+                  <Spin on={busy === 'icon-remove'}><Trash2 size={14} /></Spin> Usar la inicial
+                </button>
+              )}
+            </div>
+          </div>
+          <input
+            ref={fileInput}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            hidden
+            onChange={(e) => (pickIcon(e.target.files?.[0]), (e.target.value = ''))}
+          />
+        </div>
+      </div>
+
       <form className="settings-card stack" onSubmit={(e) => (e.preventDefault(), save('rename', () => serverApi.rename(server.id, name), 'Nombre actualizado'))}>
         <span className="label">Nombre de la estación</span>
         <div className="row">

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { ChevronDown, Inbox, LogOut, Settings, User } from 'lucide-react'
+import { ChevronDown, Inbox, LogOut, Settings, User, Users } from 'lucide-react'
 import { Emblem } from '@/brand/Emblem'
 import { Wordmark } from '@/brand/Logo'
 import { Avatar } from '@/shared/ui/Avatar'
@@ -16,6 +16,8 @@ type Props = {
   mentions: ReactNode
   pendingInvites: number
   onInvitations: () => void
+  friendRequests: number
+  onFriends: () => void
   onSettings: () => void
   onAccount: () => void
   onSignOut: () => void
@@ -33,6 +35,10 @@ export function TopBar(p: Props) {
       <div className="topbar-actions">
         <UpdateButton inCall={p.onAir} />
         {p.mentions}
+        <button className="btn ghost" onClick={p.onFriends}>
+          <Users size={16} /> Amigos
+          {p.friendRequests > 0 && <span className="count-badge">{p.friendRequests}</span>}
+        </button>
         <button className="btn ghost" onClick={p.onInvitations}>
           <Inbox size={16} /> Invitaciones
           {p.pendingInvites > 0 && <span className="count-badge">{p.pendingInvites}</span>}

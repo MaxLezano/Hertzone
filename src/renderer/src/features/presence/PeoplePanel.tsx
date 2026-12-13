@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMaybeRoomContext, useSpeakingParticipants } from '@livekit/components-react'
-import { ArrowRightLeft, Crown, PhoneOff, Radio, Shield, ShieldCheck, UserMinus, Volume2 } from 'lucide-react'
+import { ArrowRightLeft, Check, Crown, PhoneOff, Radio, Shield, ShieldCheck, UserCheck, UserMinus, UserPlus, Volume2 } from 'lucide-react'
+import type { FriendState } from '@/features/friends/useFriends'
 import { participantVolumes } from '@/features/voice/participantVolumes'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -17,6 +18,7 @@ export type PersonActions = {
   disconnect: (userId: string, name: string) => void
   setRole: (userId: string, name: string, role: Exclude<Role, 'owner'>) => void
   kick: (userId: string, name: string) => void
+  addFriend: (userId: string, name: string) => void
 }
 
 type Props = {
@@ -28,6 +30,10 @@ type Props = {
   myId: string
   myRank: number
   actions: PersonActions
+  /** Relación de amistad con cada persona (undefined si no hay ninguna). */
+  friendState: (userId: string) => FriendState | undefined
+  /** Las personas de prueba no se pueden agregar. */
+  canBefriend: (userId: string) => boolean
 }
 
 function SpeakingSet({ children }: { children: (speaking: Set<string>) => React.ReactNode }) {
@@ -128,6 +134,18 @@ export function PeoplePanel(p: Props) {
             </div>
             <div className="menu-sep" />
             <VolumeRow userId={x.userId} name={x.name} />
+            {p.canBefriend(x.userId) && (() => {
+              const state = p.friendState(x.userId)
+              if (state === 'friend')
+                return <div className="menu-item static faint"><UserCheck size={14} /> Es tu amigo</div>
+              if (state === 'sent')
+                return <div className="menu-item static faint"><Check size={14} /> Solicitud de amistad enviada</div>
+              return (
+                <button role="menuitem" className="menu-item" onClick={() => (close(), p.actions.addFriend(x.userId, x.name))}>
+                  <UserPlus size={14} /> {state === 'received' ? 'Aceptar su solicitud de amistad' : 'Agregar a amigos'}
+                </button>
+              )
+            })()}
             {canModerate && x.voiceChannelId && (
               <>
                 <div className="menu-sep" />

@@ -79,3 +79,9 @@
 .update-progress { height: 4px; border-radius: 99px; background: var(--bg-4); overflow: hidden; }
 .update-progress > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 0.3s ease; }
 @media (prefers-reduced-motion: reduce) { .update-progress > span { transition: none; } }
+
+/* Amigos */
+.friends-lists { display: flex; flex-direction: column; gap: 1.25rem; margin-top: 1.25rem; }
+.friends-lists section > .label { display: block; margin-bottom: 0.25rem; }
+.friend-state { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 1.875rem; padding: 0 0.5rem; }
+.invite-dialog > .settings-card:last-child { margin-bottom: 0; }

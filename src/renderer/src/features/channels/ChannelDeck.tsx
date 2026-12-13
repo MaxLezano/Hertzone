@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Hash, LayoutGrid, Network, Plus } from 'lucide-react'
+import { Hash, LayoutGrid, Network, UserPlus, Plus } from 'lucide-react'
 import { ChannelMap } from './ChannelMap'
 import { usePersonDrop } from '@/features/presence/personDrag'
 import { EmptyState } from '@/shared/ui/Skeleton'
@@ -23,6 +23,7 @@ type DeckProps = {
   onJoin: (c: Channel) => void
   onEdit: (c: Channel) => void
   onCreate: () => void
+  onInvite: () => void
   /** Se llama cuando termina la animación de conexión (inmediato en la vista de lista). */
   onTravelEnd: () => void
   unread: (channelId: string) => UnreadCount
@@ -51,6 +52,9 @@ export function ChannelDeck(p: DeckProps) {
             <span className="row" style={{ gap: 6 }}><LayoutGrid size={14} /> Lista</span>
           </button>
         </div>
+        <button className="btn" onClick={p.onInvite}>
+          <UserPlus size={16} /> Invitar
+        </button>
         {p.isOwner && (
           <button className="btn" onClick={p.onCreate}>
             <Plus size={16} /> Nuevo canal

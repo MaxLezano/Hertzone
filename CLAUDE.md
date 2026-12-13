@@ -43,6 +43,7 @@ src/renderer/src/
   features/servers   estaciones, invitaciones, roles (roles.ts), secciones de ajustes de la estación
   features/channels  ChannelMap (mapa con hilos y punto que viaja), ChannelDeck (mapa/lista + tira), ChannelCard, ChannelEditor
   features/text      canal de texto: TextChannelView, useMessages, messagesApi (subida XHR con progreso), Embeds (YouTube, visor)
+  features/friends   amistades: friendsApi, useFriends, FriendsDialog (barra superior > Amigos)
   features/presence  presencia, PeoplePanel (roles, menú por persona), personDrag (arrastrar gente entre canales)
   features/voice     VoiceSession (Room de LiveKit), VoiceStage/ParticipantTile, compartir pantalla, audio del sistema (worklet)
   features/settings  ajustes unificados (Vos + Estación), settingsStore (localStorage)
@@ -102,6 +103,7 @@ supabase/functions   livekit-token, moderation, link-preview, storage-cleanup
 8. `20261215000000_edit_reply_reactions`: `messages.edited_at`/`reply_to` (el autor citado cuenta como mención), `extract_mentions`, RPC `edit_message` (sólo el autor), tabla `message_reactions` (tipos fijos `mas_uno`, `corazon`, `risa`, `fuego`, `listo`, `visto`, `duda`; 20 cada 10 s) en Realtime.
 9. `20261216000000_storage_quotas`: bucket `attachments` a 25 MB, índice GIN en `messages.attachments`, tabla `maintenance_runs` + `claim_maintenance`, `attachments_to_purge` y `mark_attachments_expired` (sólo `service_role`), pg_cron + pg_net con el job `hertzone-storage-cleanup` (04:17 UTC).
 10. `20261217000000_mod_delete_rank`: los moderadores sólo borran mensajes y adjuntos de rangos menores.
+11. `20261218000000_friends`: tabla `friendships` (una por pareja, `pending`|`accepted`, en Realtime), RPCs `my_friends`, `send_friend_request` (por id si comparten estación o por correo; si ya había una solicitud inversa, acepta), `respond_friend_request`, `remove_friend`, `friends_for_server` (estado `member`|`invited`|`none`) e `invite_friend_to_server` (reusa `invite_to_server`, el correo no llega al cliente); perfiles visibles entre amigos y solicitudes. `servers.icon_path` + bucket público `station-icons` (`<server_id>/<uuid>.webp`, 1 MB, sólo el dueño sube/borra).
 
 ## Reglas de negocio
 
@@ -154,5 +156,10 @@ Funciona:
 - Barra inferior: bajo 1240 px los botones usan un texto corto (`TxLabel` en `Transmitter.tsx`: "Pantalla", "Fuente", "Dejar", "Mantené V"), nunca sólo el icono; la columna derecha nunca se achica por debajo de su contenido (probado a 960 px, el mínimo de la ventana).
 - Pendientes de la revisión (no críticos): acciones de mensajes con teclado, subidas cancelables, re-render del chat por tecla, huecos SSRF menores en `link-preview`, presencia que confía en `payload.userId`.
 
+- Amigos e invitar rápido: botón "Invitar" en la cabecera de canales (`InviteDialog`, reusa `InviteSection` con la lista de amigos), "Amigos" en la barra superior con contador y aviso, "Agregar a amigos" en el menú de cada persona. Imagen de la estación en Ajustes > General (recorte cuadrado de 256 px en WebP; `StationMark` acepta `icon`).
+
 Ideas pendientes (preguntar al usuario la prioridad antes de empezar):
 - Migrar a un LiveKit propio en un VPS cuando haga falta (sólo cambian la URL y las claves).
+- Ping de cada persona en la llamada: mostrar la latencia (señal) de cada participante para ver quién tiene lag.
+- Botonera de sonidos: sonidos cortos que cualquiera dispara en el canal de voz y escuchan todos.
+- Bots de música: escuchar música de Spotify y YouTube en el canal de voz.

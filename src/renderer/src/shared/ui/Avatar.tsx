@@ -1,3 +1,4 @@
+import { useState } from 'react'
 const PALETTE = [
   ['#FF8A2A', '#FF5A3C'],
   ['#2EC4B6', '#1B8F9E'],
@@ -46,11 +47,17 @@ export function Avatar({ name, url, size = 32, speaking, online, className = '' 
   )
 }
 
-/** Marca cuadrada de una estación (inicial sobre su color). */
-export function StationMark({ id, name, size = 24 }: { id: string; name: string; size?: number }) {
+/** Marca cuadrada de una estación: su imagen o la inicial sobre su color. */
+export function StationMark({ id, name, size = 24, icon }: { id: string; name: string; size?: number; icon?: string | null }) {
+  const [failed, setFailed] = useState<string | null>(null)
+  const showImage = !!icon && failed !== icon
   return (
-    <span className="station-mark" style={{ width: size, height: size, fontSize: size * 0.45, background: hashGradient(id) }} aria-hidden>
-      {initials(name, 1)}
+    <span
+      className={`station-mark ${showImage ? 'has-image' : ''}`}
+      style={{ width: size, height: size, fontSize: size * 0.45, background: showImage ? undefined : hashGradient(id) }}
+      aria-hidden
+    >
+      {showImage ? <img src={icon} alt="" draggable={false} onError={() => setFailed(icon)} /> : initials(name, 1)}
     </span>
   )
 }
