@@ -1,7 +1,7 @@
 {
   "name": "hertzone",
   "productName": "Hertzone",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Hertzone - salas de voz para amigos",
   "main": "./out/main/index.js",
   "private": true,
