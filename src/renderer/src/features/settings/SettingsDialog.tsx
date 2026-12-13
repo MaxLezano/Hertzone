@@ -1,18 +1,19 @@
 import { useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { FlaskConical, Info, Keyboard, ListOrdered, Mic, Palette, Send, SlidersHorizontal, User, Users, Volume2, X } from 'lucide-react'
+import { AudioLines, FlaskConical, Info, Keyboard, ListOrdered, Mic, Palette, Send, SlidersHorizontal, User, Users, Volume2, X } from 'lucide-react'
 import { useLayer, trapFocus } from '@/shared/ui/Modal'
 import { StationMark } from '@/shared/ui/Avatar'
 import { stationIconUrl, type Server } from '@/features/servers/serverApi'
 import type { Channel } from '@/features/channels/useChannels'
 import { ChannelsSection, GeneralSection, InviteSection, MembersSection } from '@/features/servers/stationSections'
 import { DEMO_ENABLED } from '@/features/dev/demo'
+import { SoundboardSection } from '@/features/soundboard/Soundboard'
 import { DevSection } from '@/features/dev/DevSection'
 import { AboutSection, AccountSection, AppearanceSection, ShortcutsSection, SoundsSection, VoiceVideoSection } from './sections'
 
 export type SettingsTab =
   | 'account' | 'appearance' | 'voice' | 'sounds' | 'shortcuts' | 'about'
-  | 'invite' | 'members' | 'channels' | 'general' | 'dev'
+  | 'invite' | 'members' | 'channels' | 'soundboard' | 'general' | 'dev'
 
 const PERSONAL: { id: SettingsTab; label: string; icon: typeof User }[] = [
   { id: 'account', label: 'Cuenta', icon: User },
@@ -25,11 +26,12 @@ const STATION: { id: SettingsTab; label: string; icon: typeof User }[] = [
   { id: 'invite', label: 'Invitar', icon: Send },
   { id: 'members', label: 'Miembros', icon: Users },
   { id: 'channels', label: 'Canales', icon: ListOrdered },
+  { id: 'soundboard', label: 'Botonera', icon: AudioLines },
   { id: 'general', label: 'General', icon: SlidersHorizontal }
 ]
 const TITLES: Record<SettingsTab, string> = {
   account: 'Cuenta', appearance: 'Apariencia', voice: 'Voz y video', sounds: 'Sonidos', shortcuts: 'Atajos', about: 'Acerca de',
-  invite: 'Invitar', members: 'Miembros', channels: 'Canales', general: 'General', dev: 'Pruebas'
+  invite: 'Invitar', members: 'Miembros', channels: 'Canales', soundboard: 'Botonera', general: 'General', dev: 'Pruebas'
 }
 
 type Props = {
@@ -105,6 +107,7 @@ export function SettingsDialog(p: Props) {
             {p.server && current === 'channels' && (
               <ChannelsSection channels={p.channels} isOwner={isAdmin} onEdit={p.onEditChannel} onDelete={p.onDeleteChannel} onReorder={p.onReorderChannels} />
             )}
+            {p.server && current === 'soundboard' && <SoundboardSection server={p.server} myId={myId} myRank={isOwner ? 3 : p.myRank} />}
             {p.server && current === 'general' && (
               <GeneralSection server={p.server} isOwner={isOwner} onLeave={p.onLeaveStation} onDeleted={p.onClose} onChanged={p.onStationChanged} />
             )}

@@ -19,6 +19,7 @@ import { useFriends } from '@/features/friends/useFriends'
 import { friendsApi } from '@/features/friends/friendsApi'
 import { FriendsDialog } from '@/features/friends/FriendsDialog'
 import { InviteDialog } from '@/features/servers/InviteDialog'
+import { SoundboardReceiver } from '@/features/soundboard/Soundboard'
 import { usePresence, type Me } from '@/features/presence/usePresence'
 import { PeoplePanel, type PersonActions } from '@/features/presence/PeoplePanel'
 import { PersonDropProvider } from '@/features/presence/personDrag'
@@ -615,7 +616,12 @@ export function Shell({ session }: { session: Session }) {
         canBefriend={(id) => !isDemoId(id)}
       />
 
-      <Transmitter channelLabel={channelLabel} onTestAudio={() => setDialog({ kind: 'settings', tab: 'voice' })} />
+      <Transmitter
+        channelLabel={channelLabel}
+        onTestAudio={() => setDialog({ kind: 'settings', tab: 'voice' })}
+        onManageSounds={(serverId) => (setSelectedId(serverId), setDialog({ kind: 'settings', tab: 'soundboard' }))}
+      />
+      <SoundboardReceiver />
 
       {dialog?.kind === 'create' && <CreateServerDialog onClose={() => setDialog(null)} onCreated={(id) => void openServer(id)} />}
       {dialog?.kind === 'join' && (

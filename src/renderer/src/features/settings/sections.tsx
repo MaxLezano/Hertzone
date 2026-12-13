@@ -298,6 +298,15 @@ export function SoundsSection() {
         </Row>
       </div>
       <div className="settings-card">
+        <Row title="Botonera de la estación" hint="Los sonidos que mandan los demás en la llamada.">
+          <Switch checked={s.soundboard} onChange={(v) => settingsStore.set({ soundboard: v })} label="Botonera de la estación" />
+        </Row>
+        <Row title="Volumen de la botonera" hint={`${Math.round(s.soundboardVolume * 100)}%`}>
+          <input type="range" min={0} max={1} step={0.05} value={s.soundboardVolume} style={{ width: 200 }} disabled={!s.soundboard}
+            onChange={(e) => settingsStore.set({ soundboardVolume: Number(e.target.value) })} />
+        </Row>
+      </div>
+      <div className="settings-card">
         <span className="label">Escuchar</span>
         <div className="sound-list">
           {SOUND_LABELS.map(([id, label]) => (

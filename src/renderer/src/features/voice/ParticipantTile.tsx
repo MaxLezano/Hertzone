@@ -10,10 +10,11 @@ import {
   useParticipantAttributes,
   type TrackReferenceOrPlaceholder
 } from '@livekit/components-react'
-import { Expand, HeadphoneOff, MicOff, Minimize2, MonitorUp, Pin, Volume2 } from 'lucide-react'
+import { AudioLines, Expand, HeadphoneOff, MicOff, Minimize2, MonitorUp, Pin, Volume2 } from 'lucide-react'
 import { Avatar } from '@/shared/ui/Avatar'
 import { participantVolumes } from './participantVolumes'
 import { SIGNAL_LABEL, pingOf, signalLevel } from './ping'
+import { useRecentSound } from '@/features/soundboard/player'
 
 type Props = {
   trackRef: TrackReferenceOrPlaceholder
@@ -119,6 +120,7 @@ export function ParticipantTile({ trackRef, focused, onToggleFocus, size = 'md' 
   })
   const { attributes } = useParticipantAttributes({ participant: p })
   const deafened = attributes?.deafened === '1'
+  const recentSound = useRecentSound(p.identity)
   const ref = useRef<HTMLDivElement>(null)
 
   const hasVideo = isTrackReference(trackRef) && !trackRef.publication.isMuted
@@ -170,6 +172,11 @@ export function ParticipantTile({ trackRef, focused, onToggleFocus, size = 'md' 
         <span className="ellipsis">{isScreen ? `Pantalla de ${name}` : name}</span>
         {!isScreen && micMuted && <MicOff size={14} className="off" aria-label="Micrófono apagado" />}
         {!isScreen && deafened && <HeadphoneOff size={14} className="off" aria-label="Ensordecido" />}
+        {!isScreen && recentSound && (
+          <span className="chip sound-chip" aria-live="polite">
+            <AudioLines size={12} /> <span className="ellipsis">{recentSound}</span>
+          </span>
+        )}
         {!isScreen && <QualityBars participant={p} />}
       </div>
 

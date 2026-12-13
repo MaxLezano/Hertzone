@@ -44,6 +44,7 @@ src/renderer/src/
   features/channels  ChannelMap (mapa con hilos y punto que viaja), ChannelDeck (mapa/lista + tira), ChannelCard, ChannelEditor
   features/text      canal de texto: TextChannelView, useMessages, messagesApi (subida XHR con progreso), Embeds (YouTube, visor)
   features/friends   amistades: friendsApi, useFriends, FriendsDialog (barra superior > Amigos)
+  features/soundboard botonera: clip (decodifica y pasa a WAV mono 24 kHz, máx. 6 s, RMS limitado), soundApi, useSounds, player, Soundboard (botón, receptor y sección de ajustes)
   features/presence  presencia, PeoplePanel (roles, menú por persona), personDrag (arrastrar gente entre canales)
   features/voice     VoiceSession (Room de LiveKit), VoiceStage/ParticipantTile, compartir pantalla, audio del sistema (worklet)
   features/settings  ajustes unificados (Vos + Estación), settingsStore (localStorage)
@@ -104,6 +105,7 @@ supabase/functions   livekit-token, moderation, link-preview, storage-cleanup
 9. `20261216000000_storage_quotas`: bucket `attachments` a 25 MB, índice GIN en `messages.attachments`, tabla `maintenance_runs` + `claim_maintenance`, `attachments_to_purge` y `mark_attachments_expired` (sólo `service_role`), pg_cron + pg_net con el job `hertzone-storage-cleanup` (04:17 UTC).
 10. `20261217000000_mod_delete_rank`: los moderadores sólo borran mensajes y adjuntos de rangos menores.
 11. `20261218000000_friends`: tabla `friendships` (una por pareja, `pending`|`accepted`, en Realtime), RPCs `my_friends`, `send_friend_request` (por id si comparten estación o por correo; si ya había una solicitud inversa, acepta), `respond_friend_request`, `remove_friend`, `friends_for_server` (estado `member`|`invited`|`none`) e `invite_friend_to_server` (reusa `invite_to_server`, el correo no llega al cliente); perfiles visibles entre amigos y solicitudes. `servers.icon_path` + bucket público `station-icons` (`<server_id>/<uuid>.webp`, 1 MB, sólo el dueño sube/borra).
+12. `20261219000000_soundboard`: tabla `station_sounds` (máx. 48 por estación por trigger, 6 s, en Realtime; leen y agregan miembros, borran autor o admins) y bucket privado `station-sounds` (`<server_id>/<uuid>.wav`, sólo `audio/wav`, 512 KB), con `folder_server(name)` para las políticas.
 
 ## Reglas de negocio
 
@@ -160,7 +162,8 @@ Funciona:
 
 - Ping por persona (`features/voice/ping.ts`): cada cliente mide cada 4 s el RTT con LiveKit desde las stats WebRTC de sus pistas (par ICE seleccionado, o RTCP) y lo publica en el atributo `ping` (sólo si cambia 15 % u 8 ms, o cada 30 s). `SignalMeter` muestra barras + ms en las tarjetas (combinado con `connectionQuality`) y en el panel de gente para quienes están en tu llamada. Es la latencia de cada uno con el servidor, no entre personas. Sin pistas (modo silencio) no hay dato: muestra "-- ms".
 
+- Botonera: botón "Sonidos" en la barra inferior (estación de la llamada) y Ajustes > Estación > Botonera (subir con recorte, escuchar, borrar). Se dispara con `publishData` topic `hz-sound` (`{ id }`); `SoundboardReceiver` (en Shell) sólo acepta datos de participantes, ids de la estación y 1 cada ~1,5 s por persona; no suena ensordecido ni en silencio, y respeta el volumen por persona. Ajustes > Sonidos: `settings.soundboard` y `soundboardVolume`. La tarjeta del que lo mandó muestra el nombre. Los límites son del cliente.
+
 Ideas pendientes (preguntar al usuario la prioridad antes de empezar):
 - Migrar a un LiveKit propio en un VPS cuando haga falta (sólo cambian la URL y las claves).
-- Botonera de sonidos: sonidos cortos que cualquiera dispara en el canal de voz y escuchan todos.
 - Bots de música: escuchar música de Spotify y YouTube en el canal de voz.

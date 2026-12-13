@@ -16,6 +16,9 @@ export type Settings = {
   autoGainControl: boolean
   sounds: boolean
   soundVolume: number
+  /** Escuchar la botonera de la estación en las llamadas. */
+  soundboard: boolean
+  soundboardVolume: number
   screenQuality: ScreenQuality
   shareSystemAudio: boolean
   globalShortcuts: boolean
@@ -54,6 +57,8 @@ const DEFAULTS: Settings = {
   autoGainControl: true,
   sounds: true,
   soundVolume: 0.6,
+  soundboard: true,
+  soundboardVolume: 0.7,
   screenQuality: 'nitido',
   shareSystemAudio: true,
   globalShortcuts: true,

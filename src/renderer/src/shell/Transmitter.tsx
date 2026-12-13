@@ -12,6 +12,7 @@ import { ScreenSharePicker, type ShareChoice } from '@/features/voice/ScreenShar
 import { captureSettings } from '@/features/voice/screenQuality'
 import { pttKeyName } from '@/features/voice/pttKeys'
 import { startSystemAudio, stopSystemAudio } from '@/features/voice/systemAudio'
+import { SoundboardButton } from '@/features/soundboard/Soundboard'
 
 function DeviceMenu({ kind, label, onSettings }: { kind: 'audioinput' | 'videoinput'; label: string; onSettings: () => void }) {
   const devices = useDevices(kind)
@@ -65,7 +66,7 @@ function Elapsed({ since }: { since: number }) {
 }
 
 /** Controles que sólo existen durante una llamada (necesitan la sala de LiveKit). */
-function CallControls({ onSettings }: { onSettings: () => void }) {
+function CallControls({ onSettings, onManageSounds }: { onSettings: () => void; onManageSounds: (serverId: string) => void }) {
   const voice = useVoice()
   const { localParticipant, isCameraEnabled, isScreenShareEnabled } = useLocalParticipant()
   const { toast } = useFeedback()
@@ -147,6 +148,7 @@ function CallControls({ onSettings }: { onSettings: () => void }) {
           {busy ? <span className="spinner" /> : <MonitorUp size={17} />} <TxLabel long="Compartir pantalla" short="Pantalla" />
         </button>
       )}
+      <SoundboardButton onManage={onManageSounds} />
       {picker && <ScreenSharePicker switching={picker === 'switch'} onPick={(c) => void share(c)} onCancel={() => setPicker(null)} />}
     </>
   )
@@ -162,9 +164,9 @@ function TxLabel({ long, short }: { long: string; short: string }) {
   )
 }
 
-type Props = { channelLabel: string | null; onTestAudio: () => void }
+type Props = { channelLabel: string | null; onTestAudio: () => void; onManageSounds: (serverId: string) => void }
 
-export function Transmitter({ channelLabel, onTestAudio }: Props) {
+export function Transmitter({ channelLabel, onTestAudio, onManageSounds }: Props) {
   const voice = useVoice()
   const { pttKey } = useSettings()
   const micOff = voice.selfMuted || voice.deafened || voice.listenOnly
@@ -190,7 +192,7 @@ export function Transmitter({ channelLabel, onTestAudio }: Props) {
 
       <div className="tx-controls">
         {inCall ? (
-          <CallControls onSettings={onTestAudio} />
+          <CallControls onSettings={onTestAudio} onManageSounds={onManageSounds} />
         ) : voice.status === 'idle' ? (
           <span className="faint small">Elegí un canal para entrar a la llamada</span>
         ) : null}
