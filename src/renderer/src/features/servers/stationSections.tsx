@@ -5,7 +5,7 @@ import { Avatar, StationMark } from '@/shared/ui/Avatar'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { useFeedback } from '@/shared/ui/feedback'
 import { errorMessage } from '@/shared/errors'
-import { COLORS, ICONS, KINDS, VOICE_MODES, channelNumber } from '@/features/channels/channelMeta'
+import { COLORS, ICONS, KINDS, VOICE_MODES, channelNumber, kindOf } from '@/features/channels/channelMeta'
 import type { Channel } from '@/features/channels/useChannels'
 import { inviteLink, serverApi, stationIconUrl, type Ban, type FriendInviteState, type Member, type PendingInvite, type Role, type Server } from './serverApi'
 import { ROLE_LABEL, ROLE_RANK, assignableRoles, outranks } from './roles'
@@ -336,7 +336,7 @@ export function ChannelsSection({ channels, isOwner, onEdit, onDelete, onReorder
                 <div className="faint tiny ellipsis">
                   {c.type === 'texto' ? 'Texto' : (
                     <>
-                      {KINDS[c.kind]?.name} · {VOICE_MODES[c.voice_mode]}
+                      {kindOf(c.kind).name} · {VOICE_MODES[c.voice_mode]}
                       {c.user_limit ? ` · máx. ${c.user_limit}` : ''}
                     </>
                   )}

@@ -395,7 +395,7 @@ export function ChannelMap(p: Props) {
       canEdit={p.isOwner}
       onJoin={() => join(c)}
       onEdit={() => p.onEdit(c)}
-      unread={c.type === 'texto' ? p.unread(c.id) : undefined}
+      unread={p.unread(c.id)}
     />
   )
 

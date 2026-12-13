@@ -36,6 +36,7 @@ import { permsFor, rankOf } from '@/features/servers/roles'
 import { useVoice } from '@/features/voice/VoiceSession'
 import { VoiceStage } from '@/features/voice/VoiceStage'
 import { SettingsDialog, type SettingsTab } from '@/features/settings/SettingsDialog'
+import { StationSettingsDialog, type StationTab } from '@/features/servers/StationSettingsDialog'
 import { useFeedback } from '@/shared/ui/feedback'
 import { EmptyState, Tuning } from '@/shared/ui/Skeleton'
 import { errorMessage } from '@/shared/errors'
@@ -50,6 +51,7 @@ type Dialog =
   | { kind: 'friends' }
   | { kind: 'invite' }
   | { kind: 'settings'; tab: SettingsTab }
+  | { kind: 'station'; tab: StationTab }
   | null
 
 type EditorState = { channel: Channel | null } | null
@@ -119,7 +121,8 @@ export function Shell({ session }: { session: Session }) {
   const myRank = isOwner ? 3 : rankOf(realMembers, me.userId)
   const perms = permsFor(myRank)
   const [openTextId, setOpenTextId] = useState<string | null>(null)
-  const openText = channels.find((c) => c.id === openTextId && c.type === 'texto') ?? null
+  /** Canal abierto a pantalla completa: uno de texto o, desde una mención, el chat de un canal de voz. */
+  const openText = channels.find((c) => c.id === openTextId) ?? null
   /** Canal a abrir al llegar a otra estación (desde la bandeja de menciones). */
   const openAfterSwitch = useRef<{ serverId: string; channelId: string } | null>(null)
   useEffect(() => {
@@ -128,6 +131,14 @@ export function Shell({ session }: { session: Session }) {
     setOpenTextId(pending && pending.serverId === selected?.id ? pending.channelId : null)
   }, [selected?.id])
   const openMention = (serverId: string, channelId: string) => {
+    // Una mención en el chat de mi llamada se abre al costado de la llamada.
+    if (voice.room && voice.channel?.id === channelId) {
+      setOpenTextId(null)
+      setSelectedId(serverId)
+      setCallView('stage')
+      setCallChatOpen(true)
+      return
+    }
     if (serverId === selected?.id) return setOpenTextId(channelId)
     openAfterSwitch.current = { serverId, channelId }
     setSelectedId(serverId)
@@ -138,12 +149,12 @@ export function Shell({ session }: { session: Session }) {
   const friends = useFriends(me.userId)
   const [editor, setEditor] = useState<EditorState>(null)
   const [callView, setCallView] = useState<'stage' | 'map'>('stage')
-  /** Chat lateral dentro de la llamada (un canal de texto de la misma estación). */
+  /** Chat lateral dentro de la llamada: el propio del canal de voz (los canales de texto van aparte). */
   const [callChatOpen, setCallChatOpen] = useState(false)
-  const [callChatId, setCallChatId] = useState<string | null>(null)
-  const textChannels = channels.filter((c) => c.type === 'texto')
+  // El canal de la llamada al día (nombre, reglas) si es de la estación que miro.
+  const callChannel = voice.channel ? (channels.find((c) => c.id === voice.channel!.id) ?? voice.channel) : null
   const showingStage = !!voice.room && !!voice.channel && selected?.id === voice.channel.server_id && callView === 'stage' && !openText
-  const callChat = callChatOpen && showingStage ? (textChannels.find((c) => c.id === callChatId) ?? textChannels[0] ?? null) : null
+  const callChat = callChatOpen && showingStage ? callChannel : null
 
   // No leídos y menciones de todas mis estaciones.
   const mentionCtx = useRef({ servers, channels, selectedId: selected?.id ?? null, members: realMembers })
@@ -406,12 +417,12 @@ export function Shell({ session }: { session: Session }) {
 
   const voiceServer = servers.find((s) => s.id === voiceServerId)
   const voiceIndex = voice.channel && selected?.id === voiceServerId ? channels.findIndex((c) => c.id === voice.channel!.id) : -1
-  const channelLabel = voice.channel
-    ? `${voiceIndex >= 0 ? `${channelNumber(voiceIndex)} ` : ''}${voice.channel.name}`
+  // El nombre y las reglas pueden cambiar durante la llamada: manda callChannel (la lista al día).
+  const channelLabel = callChannel
+    ? `${voiceIndex >= 0 ? `${channelNumber(voiceIndex)} ` : ''}${callChannel.name}`
     : null
   const inCall = !!voice.room && !!voice.channel
-  // La regla puede cambiar durante la llamada: si es de la estación que miro, manda la lista al día.
-  const callAllowsMusic = !!voice.channel && (channels.find((c) => c.id === voice.channel!.id) ?? voice.channel).allow_music
+  const callAllowsMusic = !!callChannel?.allow_music
   const showMusic = inCall && callAllowsMusic && !settings.listenHidden
   const watchingCall = inCall && selected?.id === voiceServerId
   const connectingId = voice.status === 'connecting' ? voice.channel?.id ?? null : null
@@ -456,7 +467,7 @@ export function Shell({ session }: { session: Session }) {
       <>
         {inCall && voiceServer && (
           <button className="call-banner" onClick={() => (setOpenTextId(null), setSelectedId(voiceServer.id), setCallView('stage'))}>
-            <Radio size={15} /> Estás en llamada en <strong>{voiceServer.name}</strong> · {voice.channel!.name}
+            <Radio size={15} /> Estás en llamada en <strong>{voiceServer.name}</strong> · {callChannel?.name}
             <span className="grow" />
             Volver a la llamada
           </button>
@@ -480,15 +491,11 @@ export function Shell({ session }: { session: Session }) {
           extra={demoInCall.length}
           onMap={() => setCallView('map')}
           music={callAllowsMusic ? { on: !settings.listenHidden, onToggle: () => settingsStore.set({ listenHidden: !settings.listenHidden }) } : undefined}
-          chat={
-            textChannels.length > 0
-              ? {
-                  open: callChatOpen,
-                  unread: textChannels.reduce((n, c) => n + unread.forChannel(c.id).unread, 0),
-                  onToggle: () => setCallChatOpen((v) => !v)
-                }
-              : undefined
-          }
+          chat={{
+            open: callChatOpen,
+            unread: unread.forChannel(voice.channel!.id).unread,
+            onToggle: () => setCallChatOpen((v) => !v)
+          }}
         />
         <ChannelStrip
           channels={channels}
@@ -504,26 +511,7 @@ export function Shell({ session }: { session: Session }) {
             <VoiceStage demo={demoInCall} />
           </div>
           {callChat && (
-            <aside className="call-chat" aria-label="Chat de la estación">
-              {textChannels.length > 1 && (
-                <div className="call-chat-pick" role="tablist" aria-label="Canal de texto">
-                  {textChannels.map((c) => {
-                    const n = unread.forChannel(c.id).unread
-                    return (
-                      <button
-                        key={c.id}
-                        role="tab"
-                        aria-selected={c.id === callChat.id}
-                        className={`btn sm ${c.id === callChat.id ? '' : 'ghost'}`}
-                        onClick={() => setCallChatId(c.id)}
-                      >
-                        <span className="ellipsis">{c.name}</span>
-                        {c.id !== callChat.id && n > 0 && <span className="count-badge">{n > 99 ? '99+' : n}</span>}
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
+            <aside className="call-chat" aria-label={`Chat de ${callChat.name}`}>
               <TextChannelView
                 key={callChat.id}
                 channel={callChat}
@@ -545,7 +533,7 @@ export function Shell({ session }: { session: Session }) {
       <>
         {inCall && voiceServer && (
           <button className="call-banner" onClick={() => (setOpenTextId(null), setSelectedId(voiceServer.id), setCallView('stage'))}>
-            <Radio size={15} /> Estás en llamada en <strong>{voiceServer.name}</strong> · {voice.channel!.name}
+            <Radio size={15} /> Estás en llamada en <strong>{voiceServer.name}</strong> · {callChannel?.name}
             <span className="grow" />
             Volver a la llamada
           </button>
@@ -614,12 +602,11 @@ export function Shell({ session }: { session: Session }) {
             loaded={loaded}
             selected={selected}
             voiceServerId={voiceServerId}
-            pendingInvites={invitations.length}
             unread={unread.byServer}
             onSelect={setSelectedId}
             onCreate={() => setDialog({ kind: 'create' })}
             onJoin={() => setDialog({ kind: 'join' })}
-            onInvitations={() => setDialog({ kind: 'invitations' })}
+            onSettings={() => setDialog({ kind: 'station', tab: 'invite' })}
           />
         }
       />
@@ -645,7 +632,7 @@ export function Shell({ session }: { session: Session }) {
       <Transmitter
         channelLabel={channelLabel}
         onTestAudio={() => setDialog({ kind: 'settings', tab: 'voice' })}
-        onManageSounds={(serverId) => (setSelectedId(serverId), setDialog({ kind: 'settings', tab: 'soundboard' }))}
+        onManageSounds={(serverId) => (setSelectedId(serverId), setDialog({ kind: 'station', tab: 'soundboard' }))}
       />
       <SoundboardReceiver />
 
@@ -673,22 +660,29 @@ export function Shell({ session }: { session: Session }) {
       )}
       {dialog?.kind === 'settings' && (
         <SettingsDialog
-          key={selected?.id ?? 'none'}
           session={session}
           initialTab={dialog.tab}
+          onClose={() => setDialog(null)}
+          onSignOut={() => {
+            setDialog(null)
+            void voice.leave().then(() => signOut())
+          }}
+        />
+      )}
+      {dialog?.kind === 'station' && selected && (
+        <StationSettingsDialog
+          key={selected.id}
           server={selected}
+          myId={me.userId}
           myRank={myRank}
           channels={channels}
+          initialTab={dialog.tab}
           onEditChannel={(c) => setEditor({ channel: c })}
           onDeleteChannel={(c) => void removeChannel(c).catch((e) => toast(errorMessage(e), 'error'))}
           onReorderChannels={reorder}
           onLeaveStation={leaveStation}
           onStationChanged={() => void reloadServers()}
           onClose={() => setDialog(null)}
-          onSignOut={() => {
-            setDialog(null)
-            void voice.leave().then(() => signOut())
-          }}
         />
       )}
       {editor && selected && (

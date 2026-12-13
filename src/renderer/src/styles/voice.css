@@ -85,8 +85,6 @@
   width: clamp(18rem, 30vw, 24rem); flex-shrink: 0; min-height: 0; display: flex; flex-direction: column;
   background: var(--bg-1); border-left: 1px solid var(--line); animation: enter 200ms var(--ease);
 }
-.call-chat-pick { display: flex; gap: 0.35rem; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
-.call-chat-pick .btn { flex-shrink: 0; max-width: 11rem; }
 .text-view.compact .text-head { padding-inline: 0.75rem; }
 .text-view.compact .text-head p { display: none; }
 

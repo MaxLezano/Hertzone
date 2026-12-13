@@ -48,7 +48,7 @@ src/renderer/src/
   features/listen    escuchar juntos: listenApi, useListen (estado + reloj del servidor), youtubePlayer (control del iframe por postMessage), ListenDock
   features/presence  presencia, PeoplePanel (roles, menú por persona), personDrag (arrastrar gente entre canales)
   features/voice     VoiceSession (Room de LiveKit), VoiceStage/ParticipantTile, compartir pantalla, audio del sistema (worklet)
-  features/settings  ajustes unificados (Vos + Estación), settingsStore (localStorage)
+  features/settings  ajustes personales (SettingsDialog, barra superior > Ajustes), settingsStore (localStorage). Los de cada estación están en features/servers/StationSettingsDialog (botón "Configurar" junto al selector de estación)
   features/update    autoactualización: useUpdate, UpdateButton (barra superior), UpdateStatus (Ajustes > Acerca de)
   features/dev       participantes de prueba (sólo en import.meta.env.DEV)
   shared/            supabase, errors (errorMessage en español), sound (sintetizador WebAudio), ui
@@ -111,6 +111,7 @@ supabase/functions   livekit-token, moderation, link-preview, storage-cleanup
 14. `20261221000000_music_channels` y `20261221010000_music_target_grant`: probaron una clase de canal "música" con destino; quedaron deshechas por la 16.
 15. `20261222000000_channel_music`: borra los canales `musica`, `music_target` y su trigger; `channels.type` vuelve a `voz`|`texto`. Nueva regla `channels.allow_music` (con `grant update`; activada en los canales de tipo `musica`). `listen_channel` exige un canal de voz con `allow_music`.
   - Ojo: los permisos de update de `channels` son por columna; cada columna nueva editable necesita su `grant update (...)`.
+16. `20261223000000_voice_chat`: cada canal de voz tiene su chat (`messages_before_insert` ya no exige `type = 'texto'`; `unread_summary` cuenta todos los canales). Se quita la clase `musica` (pasa a `charla` con `allow_music`) y `channels_kind_check` queda en `charla`|`juego`|`afk`|`escenario`.
 
 ## Reglas de negocio
 
@@ -158,7 +159,7 @@ Funciona:
   - Sólo la URL exacta de `out/renderer/index.html` cuenta como propia (IPC, permisos, navegación) y la ventana ignora archivos soltados fuera del chat.
   - Al desmontarse `VoiceProvider` (sesión cerrada) se corta la llamada; al cambiar de canal se pide el token antes de dejar el anterior (canal lleno = seguís donde estabas).
   - Error al cargar estaciones muestra "Reintentar"; tema Papel usa `--accent-text` (`:root[data-theme=papel]`).
-- Agregado tras la revisión: pulsar para hablar global con tecla configurable (Ajustes > Atajos, `settings.pttKey`), aviso flotante de conexión (`ConnectionBanner`), chat lateral dentro de la llamada, prueba de audio antes de la primera llamada (`AudioCheckDialog`, `settings.audioChecked`), volumen por persona para todos desde el panel de gente, bandeja de menciones (`MentionsInbox`), vista automática "quien habla" desde 7 tarjetas, separadores del chat con estilo de dial.
+- Agregado tras la revisión: pulsar para hablar global con tecla configurable (Ajustes > Atajos, `settings.pttKey`), aviso flotante de conexión (`ConnectionBanner`), chat lateral dentro de la llamada (es el chat propio del canal de voz, con mensajes en `messages` con su `channel_id`; los canales de texto son aparte y sólo se abren desde el mapa o la lista), prueba de audio antes de la primera llamada (`AudioCheckDialog`, `settings.audioChecked`), volumen por persona para todos desde el panel de gente, bandeja de menciones (`MentionsInbox`), vista automática "quien habla" desde 7 tarjetas, separadores del chat con estilo de dial.
 - Textos en voseo en toda la app y en las edge functions. Los mensajes de las funciones SQL siguen en "tú" en la base; `errorMessage` (`shared/errors.ts`) los traduce a voseo.
 - Barra inferior: bajo 1240 px los botones usan un texto corto (`TxLabel` en `Transmitter.tsx`: "Pantalla", "Fuente", "Dejar", "Mantené V"), nunca sólo el icono; la columna derecha nunca se achica por debajo de su contenido (probado a 960 px, el mínimo de la ventana).
 - Pendientes de la revisión, resueltos (2026-12-13):
@@ -167,11 +168,11 @@ Funciona:
   - `link-preview`: IPv6 expandida (incluye `::ffff:` en hex, NAT64, 6to4, Teredo, compatibles), más rangos IPv4 reservados, sólo puertos 80/443 y DNS que falla = no se pide.
   - Presencia firmada: `presence-ticket` firma `{ sub, exp }` con Ed25519 (secret `PRESENCE_SIGNING_KEY`, 12 h); la clave pública va en `features/presence/presenceKey.ts`. Sólo cuentan las entradas cuya clave = `userId` = `sub` del ticket verificado; Shell además filtra a miembros y toma nombre y avatar de la base. Los clientes anteriores a esta versión no aparecen en la presencia de los nuevos.
 
-- Amigos e invitar rápido: botón "Invitar" en la cabecera de canales (`InviteDialog`, reusa `InviteSection` con la lista de amigos), "Amigos" en la barra superior con contador y aviso, "Agregar a amigos" en el menú de cada persona. Imagen de la estación en Ajustes > General (recorte cuadrado de 256 px en WebP; `StationMark` acepta `icon`).
+- Amigos e invitar rápido: botón "Invitar" en la cabecera de canales (`InviteDialog`, reusa `InviteSection` con la lista de amigos), "Amigos" en la barra superior con contador y aviso, "Agregar a amigos" en el menú de cada persona. Imagen de la estación en Configurar > General (recorte cuadrado de 256 px en WebP; `StationMark` acepta `icon`).
 
 - Ping por persona (`features/voice/ping.ts`): cada cliente mide cada 4 s el RTT con LiveKit desde las stats WebRTC de sus pistas (par ICE seleccionado, o RTCP) y lo publica en el atributo `ping` (sólo si cambia 15 % u 8 ms, o cada 30 s). `SignalMeter` muestra barras + ms en las tarjetas (combinado con `connectionQuality`) y en el panel de gente para quienes están en tu llamada. Es la latencia de cada uno con el servidor, no entre personas. Sin pistas (modo silencio) no hay dato: muestra "-- ms".
 
-- Botonera: botón "Sonidos" en la barra inferior (estación de la llamada) y Ajustes > Estación > Botonera (subir con recorte, escuchar, borrar). Se dispara con `publishData` topic `hz-sound` (`{ id }`); `SoundboardReceiver` (en Shell) sólo acepta datos de participantes, ids de la estación y 1 cada ~1,5 s por persona; no suena ensordecido ni en silencio, y respeta el volumen por persona. Ajustes > Sonidos: `settings.soundboard` y `soundboardVolume`. La tarjeta del que lo mandó muestra el nombre. Los límites son del cliente.
+- Botonera: botón "Sonidos" en la barra inferior (estación de la llamada) y Configurar (estación) > Botonera (subir con recorte, escuchar, borrar). Se dispara con `publishData` topic `hz-sound` (`{ id }`); `SoundboardReceiver` (en Shell) sólo acepta datos de participantes, ids de la estación y 1 cada ~1,5 s por persona; no suena ensordecido ni en silencio, y respeta el volumen por persona. Ajustes > Sonidos: `settings.soundboard` y `soundboardVolume`. La tarjeta del que lo mandó muestra el nombre. Los límites son del cliente.
 
 - Música en el canal de voz (en lugar de bots: Spotify no permite retransmitir y un bot de YouTube viola sus condiciones): regla "Permitir música" (`allow_music`) en el editor del canal. En esos canales, `ListenDock` aparece debajo del panel de gente durante la llamada, con cola de YouTube por canal. Cada cliente reproduce el embed de youtube-nocookie y cada 1 s corrige play/pausa y la posición si se desvía más de 2,5 s; al terminar (o si el video no permite embeber) pide `next`.
   - Controles: anterior (vuelve al principio: la cola borra lo que ya sonó), reproducir/pausar, siguiente y detener (pausa y vuelve a 0), sólo iconos en una fila. El embed va con `controls=0` (el título, el logo y el play de pausa los pone YouTube y no se pueden quitar).

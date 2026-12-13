@@ -103,7 +103,7 @@ export function ChannelDeck(p: DeckProps) {
               canEdit={p.isOwner}
               onJoin={() => (p.onJoin(c), c.type !== 'texto' && p.onTravelEnd())}
               onEdit={() => p.onEdit(c)}
-              unread={c.type === 'texto' ? p.unread(c.id) : undefined}
+              unread={p.unread(c.id)}
             />
           ))}
         </div>
@@ -155,7 +155,10 @@ function Preset({ c, i, p }: { c: Channel; i: number; p: StripProps }) {
       ) : isText ? (
         <UnreadBadges unread={p.unread(c.id)} compact />
       ) : (
-        n > 0 && <span className="mono n">{n}</span>
+        <>
+          <UnreadBadges unread={p.unread(c.id)} compact />
+          {n > 0 && <span className="mono n">{n}</span>}
+        </>
       )}
     </button>
   )

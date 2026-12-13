@@ -4,7 +4,7 @@ import {
   type LucideIcon
 } from 'lucide-react'
 
-export type ChannelKind = 'charla' | 'juego' | 'musica' | 'afk' | 'escenario'
+export type ChannelKind = 'charla' | 'juego' | 'afk' | 'escenario'
 export type ChannelColor = 'amber' | 'teal' | 'violet' | 'rose' | 'sky' | 'lime' | 'slate' | 'sand'
 export type ChannelType = 'voz' | 'texto'
 export type VoiceMode = 'abierto' | 'ptt' | 'escucha' | 'silencio'
@@ -35,7 +35,6 @@ const OPEN: ChannelRules = { join_muted: false, quiet: false, allow_camera: true
 export const KINDS: Record<ChannelKind, { name: string; hint: string; icon: string; color: ChannelColor; mode: VoiceMode; rules: ChannelRules }> = {
   charla: { name: 'Charla', hint: 'Para hablar de todo, micrófono abierto.', icon: 'audio-lines', color: 'amber', mode: 'abierto', rules: OPEN },
   juego: { name: 'Juego', hint: 'Partidas en grupo. Ideal con límite de personas.', icon: 'gamepad-2', color: 'sky', mode: 'abierto', rules: OPEN },
-  musica: { name: 'Música', hint: 'Sin supresión de ruido para que la música suene fiel.', icon: 'music', color: 'violet', mode: 'abierto', rules: { ...OPEN, allow_music: true } },
   afk: {
     name: 'AFK', hint: 'Silencio total: nadie habla ni se escucha nada.', icon: 'moon', color: 'slate', mode: 'silencio',
     rules: { join_muted: true, quiet: true, allow_camera: false, allow_screen: false, allow_music: false }
@@ -45,6 +44,9 @@ export const KINDS: Record<ChannelKind, { name: string; hint: string; icon: stri
     rules: { ...OPEN, join_muted: true }
   }
 }
+
+/** Clase de un canal de voz; una que ya no existe (como la vieja "música") se ve como charla. */
+export const kindOf = (kind: string) => KINDS[kind as ChannelKind] ?? KINDS.charla
 
 export const VOICE_MODES: Record<VoiceMode, string> = {
   abierto: 'Abierto',

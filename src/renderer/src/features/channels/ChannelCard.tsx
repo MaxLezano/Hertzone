@@ -2,7 +2,7 @@ import { Pencil } from 'lucide-react'
 import { Avatar } from '@/shared/ui/Avatar'
 import type { PresenceUser } from '@/features/presence/usePresence'
 import { usePersonDrop } from '@/features/presence/personDrag'
-import { COLORS, ICONS, KINDS, VOICE_MODES, channelNumber } from './channelMeta'
+import { COLORS, ICONS, VOICE_MODES, channelNumber, kindOf } from './channelMeta'
 import type { Channel } from './useChannels'
 import type { UnreadCount } from '@/features/text/useUnread'
 
@@ -78,9 +78,10 @@ export function ChannelCard({ channel, index, occupants, current, connecting, ca
       <div className="ch-head">
         <span className="mono faint">{channelNumber(index)}</span>
         <span className="ch-kind">
-          <Icon size={12} /> {KINDS[channel.kind].name}
+          <Icon size={12} /> {kindOf(channel.kind).name}
         </span>
         <span className="grow" />
+        <UnreadBadges unread={unread} compact />
         {channel.voice_mode !== 'abierto' && <span className="chip">{VOICE_MODES[channel.voice_mode]}</span>}
         {channel.user_limit && (
           <span className={`chip ${full ? 'live' : ''}`}>
@@ -90,7 +91,7 @@ export function ChannelCard({ channel, index, occupants, current, connecting, ca
       </div>
       <div>
         <div className="ch-name ellipsis">{channel.name}</div>
-        <div className="ch-desc ellipsis">{channel.description || KINDS[channel.kind].hint}</div>
+        <div className="ch-desc ellipsis">{channel.description || kindOf(channel.kind).hint}</div>
       </div>
       <div className="ch-occupants">
         {occupants.length === 0 ? (
@@ -127,7 +128,7 @@ export function ChannelCard({ channel, index, occupants, current, connecting, ca
   )
 }
 
-/** Menciones (con @) y mensajes sin leer de un canal de texto. */
+/** Menciones (con @) y mensajes sin leer de un canal de texto o del chat de un canal de voz. */
 export function UnreadBadges({ unread, compact }: { unread?: UnreadCount; compact?: boolean }) {
   if (!unread?.unread) return null
   const n = (x: number) => (x > 99 ? '99+' : String(x))

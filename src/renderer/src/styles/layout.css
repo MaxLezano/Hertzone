@@ -235,3 +235,8 @@
 .conn-banner.back { border-color: color-mix(in srgb, var(--success) 45%, transparent); }
 .conn-banner.back svg { color: var(--success); }
 .conn-banner .spinner { width: 0.85rem; height: 0.85rem; color: var(--warning); }
+
+/* Ajustes de la estación, junto al selector */
+.station-btn { min-width: 0; }
+.station-settings { flex-shrink: 0; }
+@media (max-width: 1240px) { .station-btn > .label { display: none; } }

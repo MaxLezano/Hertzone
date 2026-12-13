@@ -21,7 +21,7 @@ export function ChannelEditor({ channel, serverId, index, canDelete, onSave, onD
   useLayer(onClose)
   const [draft, setDraft] = useState<Required<ChannelPatch>>({
     name: channel?.name ?? '',
-    kind: channel?.kind ?? 'charla',
+    kind: channel && channel.kind in KINDS ? channel.kind : 'charla',
     icon: channel?.icon ?? KINDS.charla.icon,
     color: channel?.color ?? KINDS.charla.color,
     description: channel?.description ?? '',
@@ -107,7 +107,9 @@ export function ChannelEditor({ channel, serverId, index, canDelete, onSave, onD
                 </button>
               </div>
               <span className="faint tiny">
-                {isText ? 'Mensajes, imágenes, videos, archivos y links.' : 'Llamada de voz con cámara y pantalla compartida.'}
+                {isText
+                  ? 'Un canal aparte para dejar cosas por escrito: guías, links, imágenes y archivos.'
+                  : 'Llamada con cámara, pantalla compartida y su propio chat.'}
               </span>
             </div>
           )}

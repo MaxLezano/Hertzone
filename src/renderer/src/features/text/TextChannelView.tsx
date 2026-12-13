@@ -442,6 +442,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
   const prevFirst = useRef<string | null>(null)
 
   const Icon = ICONS[channel.icon] ?? ICONS.hash
+  const isVoice = channel.type !== 'texto'
   const color = COLORS[channel.color]?.hex ?? COLORS.sand.hex
 
   const people = useMemo(() => {
@@ -730,7 +731,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
     <section
       className={`text-view ${compact ? 'compact' : ''} ${dragOver ? 'drag-over' : ''}`}
       style={{ ['--ch-color' as string]: color }}
-      aria-label={`Canal de texto ${channel.name}`}
+      aria-label={isVoice ? `Chat de ${channel.name}` : `Canal de texto ${channel.name}`}
       onDragEnter={(e) => e.dataTransfer.types.includes('Files') && (e.preventDefault(), setDragOver(true))}
       onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()}
       onDragLeave={(e) => e.currentTarget === e.target && setDragOver(false)}
@@ -779,8 +780,11 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
             ) : (
               <div className="msg-start">
                 <span className="text-head-icon big"><Icon size={22} /></span>
-                <h2>Principio de {channel.name}</h2>
-                <p className="faint small">Mensajes, imágenes, videos, archivos y links. Arrastrá archivos o pegalos con Ctrl+V.</p>
+                <h2>{isVoice ? `Chat de ${channel.name}` : `Principio de ${channel.name}`}</h2>
+                <p className="faint small">
+                  {isVoice ? 'El chat propio de este canal de voz. Lo ven todos los de la estación. ' : 'Mensajes, imágenes, videos, archivos y links. '}
+                  Arrastrá archivos o pegalos con Ctrl+V.
+                </p>
               </div>
             )}
             {rows.map(({ m, head, day, fresh }, index) => {

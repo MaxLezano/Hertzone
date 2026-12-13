@@ -139,7 +139,7 @@ export function SoundboardButton({ onManage }: { onManage: (serverId: string) =>
 
 type Draft = { file: File; buffer: AudioBuffer; name: string; start: number }
 
-/** Ajustes > Estación > Botonera: subir, escuchar y borrar sonidos. */
+/** Configurar (estación) > Botonera: subir, escuchar y borrar sonidos. */
 export function SoundboardSection({ server, myId, myRank }: { server: Server; myId: string; myRank: number }) {
   const { toast, confirm } = useFeedback()
   const { sounds, loaded, error, reload } = useSounds(server.id)

@@ -5,6 +5,8 @@ const rawMessage = (e: unknown): string =>
 const TRANSLATIONS: [RegExp, string][] = [
   [/schema cache|column .* does not exist|could not find the .* column/i, 'La base de datos está desactualizada: falta correr la última migración en Supabase.'],
   [/could not find the function/i, 'La base de datos está desactualizada: falta correr la última migración en Supabase.'],
+  // Base anterior a la 017: los canales de voz todavía no tenían chat.
+  [/Ese canal no es de texto/i, 'La base de datos está desactualizada: falta correr la última migración en Supabase.'],
   [/failed to fetch|networkerror|network request failed|load failed/i, 'Sin conexión con el servidor. Revisá tu internet y probá de nuevo.'],
   [/jwt expired|invalid jwt|not authenticated/i, 'Tu sesión expiró. Volvé a iniciar sesión.'],
   [/row-level security|permission denied|violates row-level/i, 'No tenés permiso para hacer eso.'],

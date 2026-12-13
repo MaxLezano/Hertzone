@@ -186,3 +186,6 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 14px; heigh
 /* Volumen personal dentro del menú de una persona */
 .menu-volume { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.35rem 0.6rem 0.5rem; }
 .menu-volume input { width: 100%; }
+
+/* Diálogos grandes (ajustes): fondo desenfocado */
+.modal-backdrop.blur { backdrop-filter: blur(6px); }

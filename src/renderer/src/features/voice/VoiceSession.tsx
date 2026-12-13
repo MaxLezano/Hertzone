@@ -171,19 +171,18 @@ export function VoiceProvider({ children, onError, onNotice }: { children: React
       if (previous) await previous.disconnect()
       if (seq !== joinSeq.current) return
       const s = settingsStore.get()
-      const music = ch.kind === 'musica'
       const r = new Room({
         adaptiveStream: true,
         dynacast: true,
         audioCaptureDefaults: {
           deviceId: s.audioInputId || undefined,
           echoCancellation: s.echoCancellation,
-          noiseSuppression: music ? false : s.noiseSuppression,
-          autoGainControl: music ? false : s.autoGainControl
+          noiseSuppression: s.noiseSuppression,
+          autoGainControl: s.autoGainControl
         },
         videoCaptureDefaults: { deviceId: s.videoInputId || undefined },
         audioOutput: { deviceId: s.audioOutputId || undefined },
-        publishDefaults: { dtx: !music, red: true }
+        publishDefaults: { dtx: true, red: true }
       })
 
       r.on(RoomEvent.Disconnected, (reason?: DisconnectReason) => {
@@ -310,13 +309,12 @@ export function VoiceProvider({ children, onError, onNotice }: { children: React
   // Cambios en el procesamiento de audio: reiniciar la pista del micrófono.
   useEffect(() => {
     const track = room?.localParticipant.getTrackPublication(Track.Source.Microphone)?.audioTrack
-    const music = state.current.channel?.kind === 'musica'
     void track
       ?.restartTrack({
         deviceId: settings.audioInputId || undefined,
         echoCancellation: settings.echoCancellation,
-        noiseSuppression: music ? false : settings.noiseSuppression,
-        autoGainControl: music ? false : settings.autoGainControl
+        noiseSuppression: settings.noiseSuppression,
+        autoGainControl: settings.autoGainControl
       })
       .catch(() => undefined)
   }, [room, settings.echoCancellation, settings.noiseSuppression, settings.autoGainControl])

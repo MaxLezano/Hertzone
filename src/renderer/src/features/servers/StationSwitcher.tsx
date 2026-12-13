@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { ChevronDown, Inbox, Link2, Plus } from 'lucide-react'
+import { ChevronDown, Link2, Plus, SlidersHorizontal } from 'lucide-react'
 import { Menu } from '@/shared/ui/Menu'
 import { StationMark } from '@/shared/ui/Avatar'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -12,12 +12,12 @@ type Props = {
   loaded: boolean
   selected: Server | null
   voiceServerId: string | null
-  pendingInvites: number
   unread: Record<string, UnreadCount>
   onSelect: (id: string) => void
   onCreate: () => void
   onJoin: () => void
-  onInvitations: () => void
+  /** Abre los ajustes de la estación elegida. */
+  onSettings: () => void
 }
 
 export function StationSwitcher(p: Props) {
@@ -43,6 +43,7 @@ export function StationSwitcher(p: Props) {
   const otherUnread = others.some((u) => u?.unread)
 
   return (
+    <>
     <Menu
       placement="down-left"
       trigger={({ toggle, open }) => (
@@ -85,12 +86,14 @@ export function StationSwitcher(p: Props) {
           <button role="menuitem" className="menu-item" onClick={() => (close(), p.onJoin())}>
             <Link2 size={16} /> Unirme con un link
           </button>
-          <button role="menuitem" className="menu-item" onClick={() => (close(), p.onInvitations())}>
-            <Inbox size={16} /> Invitaciones
-            {p.pendingInvites > 0 && <span className="count-badge" style={{ marginLeft: 'auto' }}>{p.pendingInvites}</span>}
-          </button>
         </div>
       )}
     </Menu>
+    {p.selected && (
+      <button className="btn ghost station-settings" onClick={p.onSettings} data-tip={`Ajustes de ${p.selected.name}`}>
+        <SlidersHorizontal size={16} /> Configurar
+      </button>
+    )}
+    </>
   )
 }
