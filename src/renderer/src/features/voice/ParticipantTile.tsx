@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { ConnectionQuality, RemoteParticipant, Track, type Participant } from 'livekit-client'
+import { RemoteParticipant, Track, type Participant } from 'livekit-client'
 import {
   VideoTrack,
   isTrackReference,
@@ -13,6 +13,7 @@ import {
 import { Expand, HeadphoneOff, MicOff, Minimize2, MonitorUp, Pin, Volume2 } from 'lucide-react'
 import { Avatar } from '@/shared/ui/Avatar'
 import { participantVolumes } from './participantVolumes'
+import { SIGNAL_LABEL, pingOf, signalLevel } from './ping'
 
 type Props = {
   trackRef: TrackReferenceOrPlaceholder
@@ -29,17 +30,26 @@ const avatarOf = (p: Participant): string | null => {
   }
 }
 
-function QualityBars({ participant }: { participant: Participant }) {
-  const { quality } = useConnectionQualityIndicator({ participant })
-  const level = quality === ConnectionQuality.Excellent ? 3 : quality === ConnectionQuality.Good ? 2 : quality === ConnectionQuality.Poor ? 1 : 0
-  const label = ['Sin datos', 'Conexión débil', 'Conexión buena', 'Conexión excelente'][level]
+/** Barras de señal con la latencia de esa persona con el servidor de voz. */
+export function SignalMeter({ ping, level }: { ping: number | null; level: number }) {
+  const label = ping === null ? SIGNAL_LABEL[level] : `${SIGNAL_LABEL[level]}: ${ping} ms con el servidor`
   return (
-    <span className={`quality q${level}`} data-tip={label} aria-label={label} role="img">
-      <i />
-      <i />
-      <i />
+    <span className={`signal q${level}`} data-tip={label} aria-label={label} role="img">
+      <span className="quality">
+        <i />
+        <i />
+        <i />
+      </span>
+      <span className="signal-ms mono">{ping === null ? '-- ms' : `${ping} ms`}</span>
     </span>
   )
+}
+
+function QualityBars({ participant }: { participant: Participant }) {
+  const { quality } = useConnectionQualityIndicator({ participant })
+  useParticipantAttributes({ participant })
+  const ping = pingOf(participant)
+  return <SignalMeter ping={ping} level={signalLevel(ping, quality)} />
 }
 
 function VolumeControl({ participant }: { participant: RemoteParticipant }) {
@@ -183,6 +193,7 @@ export function ParticipantTile({ trackRef, focused, onToggleFocus, size = 'md' 
 /** Tarjeta de un participante de prueba (sólo desarrollo): habla de a ratos, sin audio real. */
 export function DemoTile({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
   const [speaking, setSpeaking] = useState(false)
+  const ping = demoPing(name)
   const [muted] = useState(() => Math.random() < 0.2)
   useEffect(() => {
     if (muted) return
@@ -204,8 +215,16 @@ export function DemoTile({ name, size = 'md' }: { name: string; size?: 'sm' | 'm
         <VoiceWave on={speaking} />
         <span className="ellipsis">{name}</span>
         {muted && <MicOff size={14} className="off" aria-label="Micrófono apagado" />}
+        <SignalMeter ping={ping} level={signalLevel(ping)} />
         <span className="chip demo-chip">Prueba</span>
       </div>
     </div>
   )
+}
+
+/** Latencia inventada y estable para una persona de prueba (20 a 220 ms). */
+export function demoPing(seed: string): number {
+  let h = 0
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) | 0
+  return 20 + (Math.abs(h) % 200)
 }

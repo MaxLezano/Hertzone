@@ -41,9 +41,14 @@
 .quality { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
 .quality i { width: 3px; border-radius: 1px; background: rgb(255 255 255 / 0.25); }
 .quality i:nth-child(1) { height: 4px; } .quality i:nth-child(2) { height: 7px; } .quality i:nth-child(3) { height: 11px; }
-.quality.q3 i { background: var(--success); }
-.quality.q2 i:nth-child(-n + 2) { background: var(--warning); }
-.quality.q1 i:nth-child(1) { background: var(--live); }
+.q3 .quality i { background: var(--success); }
+.q2 .quality i:nth-child(-n + 2) { background: var(--warning); }
+.q1 .quality i:nth-child(1) { background: var(--live); }
+.signal { display: inline-flex; align-items: center; gap: 0.3rem; flex-shrink: 0; }
+.signal-ms { font-size: 0.6875rem; font-weight: 600; color: var(--text-3); min-width: 3.6em; text-align: right; font-variant-numeric: tabular-nums; }
+.signal.q3 .signal-ms { color: var(--success); }
+.signal.q2 .signal-ms { color: var(--warning); }
+.signal.q1 .signal-ms { color: var(--live); }
 
 .volume-pop { position: fixed; z-index: 300; width: 15rem; padding: 0.875rem; border-radius: var(--r-md); background: var(--bg-2); border: 1px solid var(--line-strong); box-shadow: var(--shadow); animation: enter var(--t-fast) var(--ease); color: var(--text); }
 
@@ -89,3 +94,5 @@
 .stage-main { position: relative; }
 .stage-layout-btn { position: absolute; top: 0.6rem; right: 0.6rem; z-index: 3; background: color-mix(in srgb, var(--bg-1) 85%, transparent); backdrop-filter: blur(6px); }
 .stage-grid { position: relative; }
+.person .signal { margin-left: auto; }
+.person .tag + .signal { margin-left: 0.4rem; }

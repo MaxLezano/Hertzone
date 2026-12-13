@@ -4,6 +4,9 @@ import { useMaybeRoomContext, useSpeakingParticipants } from '@livekit/component
 import { ArrowRightLeft, Check, Crown, PhoneOff, Radio, Shield, ShieldCheck, UserCheck, UserMinus, UserPlus, Volume2 } from 'lucide-react'
 import type { FriendState } from '@/features/friends/useFriends'
 import { participantVolumes } from '@/features/voice/participantVolumes'
+import { signalLevel, useRoomPings } from '@/features/voice/ping'
+import { SignalMeter, demoPing } from '@/features/voice/ParticipantTile'
+import { isDemoId } from '@/features/dev/demo'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import type { Member, Role } from '@/features/servers/serverApi'
@@ -78,9 +81,12 @@ type PersonProps = {
   offline?: boolean
   voiceChannelId?: string | null
   self: boolean
+  /** Latencia con el servidor (sólo para quienes están en tu llamada; null si todavía no llegó). */
+  ping?: number | null
 }
 
 export function PeoplePanel(p: Props) {
+  const pings = useRoomPings(useMaybeRoomContext())
   if (!p.members || !p.online) {
     return (
       <aside className="people" aria-label="Gente" aria-busy>
@@ -114,6 +120,7 @@ export function PeoplePanel(p: Props) {
         <span className="ellipsis strong small">{x.name}</span>
         <RoleMark role={x.role} />
         {x.self && <span className="tag faint tiny">Vos</span>}
+        {x.ping !== undefined && <SignalMeter ping={x.ping} level={signalLevel(x.ping)} />}
       </>
     )
     // Sin menú sólo para uno mismo: a los demás todos les pueden ajustar el volumen.
@@ -214,7 +221,7 @@ export function PeoplePanel(p: Props) {
               <span className="mono faint">{here.length}</span>
             </span>
             {here.map((u) => (
-              person({ userId: u.userId, name: u.name, url: u.avatarUrl, role: roleOf.get(u.userId), speaking: c.id === p.currentChannelId && speaking.has(u.userId), voiceChannelId: c.id, self: u.userId === p.myId })
+              person({ userId: u.userId, name: u.name, url: u.avatarUrl, role: roleOf.get(u.userId), speaking: c.id === p.currentChannelId && speaking.has(u.userId), voiceChannelId: c.id, self: u.userId === p.myId, ping: c.id === p.currentChannelId && p.inCall ? (isDemoId(u.userId) ? demoPing(u.name) : (pings.get(u.userId) ?? null)) : undefined })
             ))}
           </ChannelGroup>
         )

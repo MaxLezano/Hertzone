@@ -158,8 +158,9 @@ Funciona:
 
 - Amigos e invitar rápido: botón "Invitar" en la cabecera de canales (`InviteDialog`, reusa `InviteSection` con la lista de amigos), "Amigos" en la barra superior con contador y aviso, "Agregar a amigos" en el menú de cada persona. Imagen de la estación en Ajustes > General (recorte cuadrado de 256 px en WebP; `StationMark` acepta `icon`).
 
+- Ping por persona (`features/voice/ping.ts`): cada cliente mide cada 4 s el RTT con LiveKit desde las stats WebRTC de sus pistas (par ICE seleccionado, o RTCP) y lo publica en el atributo `ping` (sólo si cambia 15 % u 8 ms, o cada 30 s). `SignalMeter` muestra barras + ms en las tarjetas (combinado con `connectionQuality`) y en el panel de gente para quienes están en tu llamada. Es la latencia de cada uno con el servidor, no entre personas. Sin pistas (modo silencio) no hay dato: muestra "-- ms".
+
 Ideas pendientes (preguntar al usuario la prioridad antes de empezar):
 - Migrar a un LiveKit propio en un VPS cuando haga falta (sólo cambian la URL y las claves).
-- Ping de cada persona en la llamada: mostrar la latencia (señal) de cada participante para ver quién tiene lag.
 - Botonera de sonidos: sonidos cortos que cualquiera dispara en el canal de voz y escuchan todos.
 - Bots de música: escuchar música de Spotify y YouTube en el canal de voz.

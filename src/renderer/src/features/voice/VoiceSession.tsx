@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { DisconnectReason, RemoteParticipant, Room, RoomEvent, Track, type RemoteTrack } from 'livekit-client'
+import { startPingReporter } from './ping'
 import { RoomAudioRenderer, RoomContext } from '@livekit/components-react'
 import { matchesKeyboardEvent } from './pttKeys'
 import { config } from '@/shared/config'
@@ -294,6 +295,8 @@ export function VoiceProvider({ children, onError, onNotice }: { children: React
   )
 
   // Cambios de dispositivo en caliente (único lugar donde se cambian).
+  // Cada uno mide su latencia con el servidor y la publica para que la vean los demás.
+  useEffect(() => (room ? startPingReporter(room) : undefined), [room])
   useEffect(() => {
     if (room && settings.audioInputId) void room.switchActiveDevice('audioinput', settings.audioInputId).catch(() => undefined)
   }, [room, settings.audioInputId])
