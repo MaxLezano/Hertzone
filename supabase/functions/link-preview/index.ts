@@ -26,24 +26,54 @@ const MAX_REDIRECTS = 4
 
 function privateV4(ip: string): boolean {
   const p = ip.split('.').map(Number)
-  if (p.length !== 4 || p.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false
-  const [a, b] = p
+  if (p.length !== 4 || p.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true
+  const [a, b, c] = p
   return (
     a === 0 || a === 10 || a === 127 || a >= 224 ||
     (a === 100 && b >= 64 && b <= 127) ||
     (a === 169 && b === 254) ||
     (a === 172 && b >= 16 && b <= 31) ||
     (a === 192 && b === 168) ||
-    (a === 198 && (b === 18 || b === 19))
+    (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+    (a === 198 && (b === 18 || b === 19)) ||
+    (a === 198 && b === 51 && c === 100) ||
+    (a === 203 && b === 0 && c === 113)
   )
 }
 
+/** Expande una IPv6 (también con IPv4 al final) a sus 8 grupos de 16 bits; null si no es válida. */
+function expandV6(ip: string): number[] | null {
+  let s = ip.toLowerCase().replace(/^\[|\]$/g, '').split('%')[0]
+  const v4 = s.match(/(\d+\.\d+\.\d+\.\d+)$/)
+  if (v4) {
+    const p = v4[1].split('.').map(Number)
+    if (p.some((n) => n > 255)) return null
+    s = s.slice(0, -v4[1].length) + `${((p[0] << 8) | p[1]).toString(16)}:${((p[2] << 8) | p[3]).toString(16)}`
+  }
+  const halves = s.split('::')
+  if (halves.length > 2) return null
+  const head = halves[0] ? halves[0].split(':') : []
+  const tail = halves.length === 2 && halves[1] ? halves[1].split(':') : []
+  const fill = halves.length === 2 ? 8 - head.length - tail.length : 0
+  if (fill < 0 || (halves.length === 1 && head.length !== 8)) return null
+  const groups = [...head, ...Array(fill).fill('0'), ...tail].map((g) => (/^[0-9a-f]{1,4}$/.test(g) ? parseInt(g, 16) : NaN))
+  return groups.length === 8 && groups.every((g) => !Number.isNaN(g)) ? groups : null
+}
+
+const v4From = (hi: number, lo: number) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`
+
 function privateV6(ip: string): boolean {
-  const s = ip.toLowerCase().replace(/^\[|\]$/g, '')
-  if (s === '::' || s === '::1') return true
-  const v4 = s.match(/::ffff:(\d+\.\d+\.\d+\.\d+)$/)
-  if (v4) return privateV4(v4[1])
-  return /^(fc|fd|fe8|fe9|fea|feb|ff)/.test(s)
+  const g = expandV6(ip)
+  if (!g) return true
+  const zero = (from: number, to: number) => g.slice(from, to).every((x) => x === 0)
+  if (zero(0, 8)) return true // ::
+  if (zero(0, 7) && g[7] === 1) return true // ::1
+  if (zero(0, 5) && g[5] === 0xffff) return privateV4(v4From(g[6], g[7])) // ::ffff:a.b.c.d
+  if (zero(0, 6)) return true // ::a.b.c.d (compatible, obsoleta)
+  if (g[0] === 0x64 && g[1] === 0xff9b) return true // NAT64
+  if (g[0] === 0x2002) return true // 6to4
+  if (g[0] === 0x2001 && (g[1] === 0 || g[1] === 0xdb8)) return true // Teredo y documentación
+  return (g[0] & 0xfe00) === 0xfc00 || (g[0] & 0xffc0) === 0xfe80 || (g[0] & 0xff00) === 0xff00
 }
 
 const isIp = (h: string) => /^\d+\.\d+\.\d+\.\d+$/.test(h) || h.includes(':')
@@ -61,9 +91,12 @@ async function safeHost(host: string): Promise<boolean> {
     if (a.length + aaaa.length === 0) return false
     return !a.some(privateV4) && !aaaa.some(privateV6)
   } catch {
-    return true // sin resolvedor disponible: ya se descartaron los nombres e IPs locales
+    return false // sin poder resolver no se puede saber a dónde va: no se pide
   }
 }
+
+/** Sólo los puertos web estándar. */
+const safePort = (u: URL) => u.port === '' || u.port === '80' || u.port === '443'
 
 // ─── Lectura del HTML ─────────────────────────────────────────────────────
 
@@ -75,7 +108,7 @@ async function fetchHead(start: string): Promise<{ html: string; finalUrl: strin
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
       const u = new URL(url)
       if (u.protocol !== 'https:' && u.protocol !== 'http:') return null
-      if (!(await safeHost(u.hostname))) return null
+      if (!safePort(u) || !(await safeHost(u.hostname))) return null
       const res = await fetch(u, {
         redirect: 'manual',
         signal: ctrl.signal,

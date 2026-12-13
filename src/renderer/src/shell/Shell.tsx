@@ -174,7 +174,16 @@ export function Shell({ session }: { session: Session }) {
   const demo = useDemo()
   const voiceIdsKey = channels.filter((c) => c.type !== 'texto').map((c) => c.id).join(',')
   const fake = useMemo(() => demoPeople(demo, voiceIdsKey ? voiceIdsKey.split(',') : [], myChannelId), [demo, voiceIdsKey, myChannelId])
-  const realOnline = selected ? presence[selected.id] : undefined
+  // Sólo miembros de la estación, con el nombre y el avatar de la base (no los que publica cada uno).
+  const presenceHere = selected ? presence[selected.id] : undefined
+  const realOnline = useMemo(() => {
+    if (!presenceHere || !realMembers) return undefined
+    const byId = new Map(realMembers.map((m) => [m.user_id, m]))
+    return presenceHere.flatMap((u) => {
+      const m = byId.get(u.userId)
+      return m ? [{ ...u, name: m.display_name, avatarUrl: m.avatar_url }] : []
+    })
+  }, [presenceHere, realMembers])
   const online = useMemo(() => (realOnline && fake.online.length ? [...realOnline, ...fake.online] : realOnline), [realOnline, fake.online])
   const members = useMemo(() => (realMembers && fake.members.length ? [...realMembers, ...fake.members] : realMembers), [realMembers, fake.members])
   const demoInCall = useMemo(() => fake.online.filter((u) => u.channelId && u.channelId === myChannelId), [fake.online, myChannelId])

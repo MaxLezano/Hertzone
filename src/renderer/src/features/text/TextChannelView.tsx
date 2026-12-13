@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, CornerUpLeft, Download, FileText, Paperclip, Pencil, Reply, Send, Trash2, X } from 'lucide-react'
 import { LinkEmbed, Lightbox, YouTubeEmbed, findEmbeds, type Zoom } from './Embeds'
 import { Avatar } from '@/shared/ui/Avatar'
@@ -9,13 +9,14 @@ import { ICONS, COLORS } from '@/features/channels/channelMeta'
 import type { Channel } from '@/features/channels/useChannels'
 import type { Member } from '@/features/servers/serverApi'
 import { ROLE_LABEL } from '@/features/servers/roles'
+import type { Role } from '@/features/servers/serverApi'
 import type { Me } from '@/features/presence/usePresence'
 import { isDemoId } from '@/features/dev/demo'
 import { useMessages } from './useMessages'
 import { encodeMentions, mentionQuery, normalize, plainBody, splitMentions, type MentionTarget } from './mentions'
 import { ReactionBar, ReactionPicker } from './Reactions'
 import {
-  ATTACHMENT_DAYS, MAX_BODY, MAX_FILES, MAX_FILE_BYTES, MAX_FILE_MB, formatBytes, isCompressible, kindOf, messagesApi, signedUrl, uploadAttachment,
+  ATTACHMENT_DAYS, MAX_BODY, MAX_FILES, MAX_FILE_BYTES, MAX_FILE_MB, formatBytes, isCompressible, kindOf, messagesApi, signedUrl, uploadAttachment, discardUploads,
   type Attachment, type Message, type ReactionKind
 } from './messagesApi'
 
@@ -249,6 +250,164 @@ function EditBox({ initial, saving, onSave, onCancel }: { initial: string; savin
 
 // ─── Vista ───────────────────────────────────────────────────────────────────
 
+type RowActions = {
+  jump: (id: string) => void
+  zoom: (z: Zoom) => void
+  saveEdit: (m: Message, text: string) => void
+  cancelEdit: () => void
+  react: (m: Message, kind: ReactionKind, on: boolean) => void
+  reply: (m: Message) => void
+  edit: (m: Message) => void
+  remove: (m: Message) => void
+  focusComposer: () => void
+  focused: (id: string) => void
+}
+
+type RowProps = {
+  m: Message
+  head: boolean
+  day: string | null
+  fresh: boolean
+  name: string
+  avatar: string | null
+  role: Role | undefined
+  meId: string
+  mine: boolean
+  mentioned: boolean
+  canDelete: boolean
+  editing: boolean
+  editSaving: boolean
+  replying: boolean
+  flash: boolean
+  deleting: 'busy' | 'leaving' | undefined
+  pickerUp: boolean
+  /** El único mensaje alcanzable con Tab (el resto, con las flechas). */
+  tabStop: boolean
+  quoted: Message | null | undefined
+  nameOf: (id: string) => string
+  avatarOf: (id: string) => string | null
+  /** Id del texto que explica los atajos de teclado. */
+  hintId: string
+  actions: RowActions
+}
+
+/** Un mensaje. Memorizado: escribir en el compositor no vuelve a dibujar la lista. */
+const MessageRow = memo(function MessageRow(p: RowProps) {
+  const { m, actions } = p
+  const embeds = useMemo(() => findEmbeds(m.body), [m.body])
+  const onToggle = (k: ReactionKind, on: boolean) => actions.react(m, k, on)
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.target !== e.currentTarget || e.ctrlKey || e.altKey || e.metaKey) return
+    const all = [...(e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('article[data-msg]') ?? [])]
+    const i = all.indexOf(e.currentTarget)
+    const go = (j: number) => all[Math.max(0, Math.min(all.length - 1, j))]?.focus()
+    const key = e.key.toLowerCase()
+    if (e.key === 'ArrowUp') go(i - 1)
+    else if (e.key === 'ArrowDown') (i === all.length - 1 ? actions.focusComposer() : go(i + 1))
+    else if (e.key === 'Home') go(0)
+    else if (e.key === 'End') go(all.length - 1)
+    else if (e.key === 'Escape') actions.focusComposer()
+    else if (key === 'r' && !m.pending) actions.reply(m)
+    else if (key === 'e' && p.mine && !m.pending) actions.edit(m)
+    else if (e.key === 'Delete' && p.canDelete) actions.remove(m)
+    else return
+    e.preventDefault()
+  }
+
+  return (
+    <>
+      {p.day && <div className="msg-day"><span>{p.day}</span></div>}
+      {p.fresh && <div className="msg-new" role="separator" aria-label="Mensajes nuevos"><span className="msg-new-tag"><i aria-hidden="true" />Nuevos</span></div>}
+      <article
+        data-msg={m.id}
+        tabIndex={p.tabStop ? 0 : -1}
+        onFocus={(e) => e.target === e.currentTarget && actions.focused(m.id)}
+        onKeyDown={onKeyDown}
+        aria-label={`${p.name}, ${time.format(new Date(m.created_at))}`}
+        aria-describedby={p.hintId}
+        className={`msg ${p.head ? 'head' : ''} ${m.reply_to ? 'reply' : ''} ${p.mentioned ? 'mentioned' : ''} ${m.pending ? 'pending' : ''} ${p.deleting === 'busy' ? 'deleting' : ''} ${p.deleting === 'leaving' ? 'leaving' : ''} ${p.editing ? 'editing' : ''} ${p.replying ? 'replying' : ''} ${p.flash ? 'flash' : ''}`}
+      >
+        {m.reply_to && (
+          <div className="msg-quote-row">
+            <ReplyQuote quoted={p.quoted} nameOf={p.nameOf} avatarOf={p.avatarOf} onJump={actions.jump} />
+          </div>
+        )}
+        <div className="msg-gutter">
+          {p.head ? <Avatar name={p.name} url={p.avatar} size={36} /> : <time className="msg-time-side">{time.format(new Date(m.created_at))}</time>}
+        </div>
+        <div className="msg-main">
+          {p.head && (
+            <div className="msg-meta">
+              <span className="strong">{p.name}</span>
+              {p.role && p.role !== 'member' && <span className={`chip role-${p.role}`}>{ROLE_LABEL[p.role]}</span>}
+              <time className="faint tiny">{time.format(new Date(m.created_at))}</time>
+            </div>
+          )}
+          {p.editing ? (
+            <EditBox initial={plainBody(m.body, p.nameOf)} saving={p.editSaving} onSave={(t) => actions.saveEdit(m, t)} onCancel={actions.cancelEdit} />
+          ) : (
+            (m.body || m.edited_at) && (
+              <div className="msg-body">
+                <RichBody body={m.body} nameOf={p.nameOf} meId={p.meId} />
+                {m.edited_at && (
+                  <span className="msg-edited" data-tip={`Editado ${longDate.format(new Date(m.edited_at))}, ${time.format(new Date(m.edited_at))}`}>
+                    (editado)
+                  </span>
+                )}
+              </div>
+            )
+          )}
+          {(m.attachments.length > 0 || embeds.length > 0) && (
+            <div className="msg-atts">
+              {m.attachments.map((a) => <AttachmentView key={a.path} a={a} onZoom={actions.zoom} />)}
+              {embeds.map((e) =>
+                e.kind === 'youtube' ? (
+                  <YouTubeEmbed key={e.url} url={e.url} id={e.id} start={e.start} />
+                ) : e.kind === 'link' ? (
+                  <LinkEmbed key={e.url} url={e.url} />
+                ) : e.kind === 'video' ? (
+                  <div key={e.url} className="att-media video" style={{ width: 440, aspectRatio: '16 / 9' }}>
+                    <video src={e.url} controls preload="metadata" />
+                  </div>
+                ) : (
+                  <button key={e.url} className="att-media link" onClick={() => actions.zoom({ src: e.url, name: e.url })} aria-label="Ver imagen">
+                    <img src={e.url} alt="" loading="lazy" referrerPolicy="no-referrer" draggable={false} />
+                  </button>
+                )
+              )}
+            </div>
+          )}
+          <ReactionBar reactions={m.reactions} meId={p.meId} nameOf={p.nameOf} onToggle={onToggle} />
+        </div>
+        {p.deleting === 'busy' && (
+          <span className="msg-deleting chip" role="status">
+            <span className="spinner" /> Borrando
+          </span>
+        )}
+        {!m.pending && !p.deleting && !p.editing && (
+          <div className="msg-actions">
+            <ReactionPicker reactions={m.reactions} meId={p.meId} onToggle={onToggle} up={p.pickerUp} />
+            <button className="btn ghost sm" onClick={() => actions.reply(m)} aria-keyshortcuts="R">
+              <Reply size={13} /> Responder
+            </button>
+            {p.mine && (
+              <button className="btn ghost sm" onClick={() => actions.edit(m)} aria-keyshortcuts="E">
+                <Pencil size={13} /> Editar
+              </button>
+            )}
+            {p.canDelete && (
+              <button className="btn ghost sm" onClick={() => actions.remove(m)} aria-keyshortcuts="Delete">
+                <Trash2 size={13} /> Borrar
+              </button>
+            )}
+          </div>
+        )}
+      </article>
+    </>
+  )
+})
+
 export function TextChannelView({ channel, me, members, canModerate, unreadSince = null, onBack, backLabel = 'Canales', compact = false }: Props) {
   const { toast, confirm } = useFeedback()
   const { messages, error, hasMore, loadingOlder, loadOlder, upsertLocal, removeLocal, toggleReaction, findQuoted } = useMessages(channel.id, me.userId)
@@ -270,10 +429,15 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
   const [editing, setEditing] = useState<{ id: string; saving: boolean } | null>(null)
   /** Mensaje resaltado al saltar desde una cita. */
   const [flash, setFlash] = useState<string | null>(null)
+  /** Mensaje con el foco del teclado (el resto se alcanza con las flechas). */
+  const [focusId, setFocusId] = useState<string | null>(null)
   const list = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
   const fileInput = useRef<HTMLInputElement>(null)
   const stickToBottom = useRef(true)
+  /** Subida en curso: se puede cancelar, y se cancela sola al salir del canal. */
+  const uploadCtl = useRef<AbortController | null>(null)
+  useEffect(() => () => uploadCtl.current?.abort(), [channel.id])
   const prevHeight = useRef(0)
   const prevFirst = useRef<string | null>(null)
 
@@ -453,14 +617,22 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
       })
       setText('')
     }
+    const ctl = new AbortController()
+    uploadCtl.current = ctl
+    const uploadedPaths: string[] = []
     try {
       const uploaded = await Promise.all(
         files.map((d) =>
-          uploadAttachment(channel.server_id, channel.id, d.file, (f) =>
-            setDrafts((list) => list.map((x) => (x.id === d.id ? { ...x, progress: f } : x)))
-          )
+          uploadAttachment(
+            channel.server_id,
+            channel.id,
+            d.file,
+            (f) => setDrafts((list) => list.map((x) => (x.id === d.id ? { ...x, progress: f } : x))),
+            ctl.signal
+          ).then((a) => (uploadedPaths.push(a.path), a))
         )
       )
+      if (ctl.signal.aborted) throw new DOMException('Cancelado', 'AbortError')
       const saved = await messagesApi.send(channel.id, body, uploaded, reply?.id ?? null)
       upsertLocal(saved, localId)
       if (files.length) {
@@ -470,12 +642,18 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
       }
       setPicked([])
     } catch (e) {
+      const cancelled = ctl.signal.aborted
+      // Si falló una, se cortan las demás; lo que ya se subió no queda huérfano.
+      ctl.abort()
+      discardUploads(uploadedPaths)
       removeLocal(localId)
       if (files.length === 0) setText((t) => t || typed)
       if (reply) setReplyTo((r) => r ?? reply)
       setDrafts((list) => list.map((x) => ({ ...x, progress: 0 })))
-      toast(errorMessage(e), 'error')
+      if (cancelled) toast('Subida cancelada. Los archivos siguen listos para mandar.', 'info')
+      else toast(errorMessage(e), 'error')
     } finally {
+      if (uploadCtl.current === ctl) uploadCtl.current = null
       setSending(false)
       input.current?.focus()
     }
@@ -502,6 +680,25 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
       toast(errorMessage(e), 'error')
     }
   }
+
+  // Acciones para cada mensaje: un solo objeto estable que llama a la versión más nueva de cada función.
+  const latest = useRef({ jumpTo, saveEdit, react, startReply, remove })
+  latest.current = { jumpTo, saveEdit, react, startReply, remove }
+  const rowActions = useMemo<RowActions>(
+    () => ({
+      jump: (id) => latest.current.jumpTo(id),
+      zoom: (z) => setZoom(z),
+      saveEdit: (m, t) => void latest.current.saveEdit(m, t),
+      cancelEdit: () => (setEditing(null), input.current?.focus()),
+      react: (m, k, on) => latest.current.react(m, k, on),
+      reply: (m) => latest.current.startReply(m),
+      edit: (m) => (setReplyTo(null), setEditing({ id: m.id, saving: false })),
+      remove: (m) => void latest.current.remove(m),
+      focusComposer: () => input.current?.focus(),
+      focused: (id) => setFocusId(id)
+    }),
+    []
+  )
 
   const onDrop = (e: React.DragEvent) => {
     e.preventDefault()
@@ -551,6 +748,9 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
       </header>
 
       <div className="msg-list" ref={list} onScroll={onScroll}>
+        <p id={`msg-keys-${channel.id}`} className="sr-only">
+          Flechas arriba y abajo para moverte entre mensajes. R responde, E edita, Suprimir borra y Escape vuelve a la caja de texto.
+        </p>
         {error && !messages ? (
           <div className="msg-empty">
             <p className="strong">No se pudieron cargar los mensajes</p>
@@ -586,104 +786,33 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
             {rows.map(({ m, head, day, fresh }, index) => {
               const who = people(m.author_id)
               const mine = m.author_id === me.userId
-              const mentioned = !mine && (m.mention_all || (m.mentions ?? []).includes(me.userId))
-              const canDelete = !m.pending && (mine || canModerate)
-              const isEditing = editing?.id === m.id
-              const replyingHere = replyTo?.id === m.id
-              const embeds = findEmbeds(m.body)
               return (
-                <Fragment key={m.id}>
-                  {day && <div className="msg-day"><span>{day}</span></div>}
-                  {fresh && <div className="msg-new" role="separator" aria-label="Mensajes nuevos"><span className="msg-new-tag"><i aria-hidden="true" />Nuevos</span></div>}
-                  <article
-                    data-msg={m.id}
-                    className={`msg ${head ? 'head' : ''} ${m.reply_to ? 'reply' : ''} ${mentioned ? 'mentioned' : ''} ${m.pending ? 'pending' : ''} ${deleting[m.id] === 'busy' ? 'deleting' : ''} ${deleting[m.id] === 'leaving' ? 'leaving' : ''} ${isEditing ? 'editing' : ''} ${replyingHere ? 'replying' : ''} ${flash === m.id ? 'flash' : ''}`}
-                  >
-                    {m.reply_to && (
-                      <div className="msg-quote-row">
-                        <ReplyQuote quoted={findQuoted(m.reply_to)} nameOf={nameOf} avatarOf={avatarOf} onJump={jumpTo} />
-                      </div>
-                    )}
-                    <div className="msg-gutter">
-                      {head ? <Avatar name={who.name} url={who.avatar} size={36} /> : <time className="msg-time-side">{time.format(new Date(m.created_at))}</time>}
-                    </div>
-                    <div className="msg-main">
-                      {head && (
-                        <div className="msg-meta">
-                          <span className="strong">{who.name}</span>
-                          {who.role && who.role !== 'member' && <span className={`chip role-${who.role}`}>{ROLE_LABEL[who.role]}</span>}
-                          <time className="faint tiny">{time.format(new Date(m.created_at))}</time>
-                        </div>
-                      )}
-                      {isEditing ? (
-                        <EditBox
-                          initial={plainBody(m.body, nameOf)}
-                          saving={editing.saving}
-                          onSave={(t) => void saveEdit(m, t)}
-                          onCancel={() => {
-                            setEditing(null)
-                            input.current?.focus()
-                          }}
-                        />
-                      ) : (
-                        (m.body || m.edited_at) && (
-                          <div className="msg-body">
-                            <RichBody body={m.body} nameOf={nameOf} meId={me.userId} />
-                            {m.edited_at && (
-                              <span className="msg-edited" data-tip={`Editado ${longDate.format(new Date(m.edited_at))}, ${time.format(new Date(m.edited_at))}`}>
-                                (editado)
-                              </span>
-                            )}
-                          </div>
-                        )
-                      )}
-                      {(m.attachments.length > 0 || embeds.length > 0) && (
-                        <div className="msg-atts">
-                          {m.attachments.map((a) => <AttachmentView key={a.path} a={a} onZoom={setZoom} />)}
-                          {embeds.map((e) =>
-                            e.kind === 'youtube' ? (
-                              <YouTubeEmbed key={e.url} url={e.url} id={e.id} start={e.start} />
-                            ) : e.kind === 'link' ? (
-                              <LinkEmbed key={e.url} url={e.url} />
-                            ) : e.kind === 'video' ? (
-                              <div key={e.url} className="att-media video" style={{ width: 440, aspectRatio: '16 / 9' }}>
-                                <video src={e.url} controls preload="metadata" />
-                              </div>
-                            ) : (
-                              <button key={e.url} className="att-media link" onClick={() => setZoom({ src: e.url, name: e.url })} aria-label="Ver imagen">
-                                <img src={e.url} alt="" loading="lazy" referrerPolicy="no-referrer" draggable={false} />
-                              </button>
-                            )
-                          )}
-                        </div>
-                      )}
-                      <ReactionBar reactions={m.reactions} meId={me.userId} nameOf={nameOf} onToggle={(k, on) => react(m, k, on)} />
-                    </div>
-                    {deleting[m.id] === 'busy' && (
-                      <span className="msg-deleting chip" role="status">
-                        <span className="spinner" /> Borrando
-                      </span>
-                    )}
-                    {!m.pending && !deleting[m.id] && !isEditing && (
-                      <div className="msg-actions">
-                        <ReactionPicker reactions={m.reactions} meId={me.userId} onToggle={(k, on) => react(m, k, on)} up={index >= rows.length - 3 && index > 2} />
-                        <button className="btn ghost sm" onClick={() => startReply(m)}>
-                          <Reply size={13} /> Responder
-                        </button>
-                        {mine && (
-                          <button className="btn ghost sm" onClick={() => (setReplyTo(null), setEditing({ id: m.id, saving: false }))}>
-                            <Pencil size={13} /> Editar
-                          </button>
-                        )}
-                        {canDelete && (
-                          <button className="btn ghost sm" onClick={() => void remove(m)}>
-                            <Trash2 size={13} /> Borrar
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </article>
-                </Fragment>
+                <MessageRow
+                  key={m.id}
+                  m={m}
+                  head={head}
+                  day={day}
+                  fresh={fresh}
+                  name={who.name}
+                  avatar={who.avatar}
+                  role={who.role}
+                  meId={me.userId}
+                  mine={mine}
+                  mentioned={!mine && (m.mention_all || (m.mentions ?? []).includes(me.userId))}
+                  canDelete={!m.pending && (mine || canModerate)}
+                  editing={editing?.id === m.id}
+                  editSaving={editing?.id === m.id && editing.saving}
+                  replying={replyTo?.id === m.id}
+                  flash={flash === m.id}
+                  deleting={deleting[m.id]}
+                  pickerUp={index >= rows.length - 3 && index > 2}
+                  tabStop={focusId ? focusId === m.id : index === rows.length - 1}
+                  quoted={m.reply_to ? findQuoted(m.reply_to) : undefined}
+                  nameOf={nameOf}
+                  avatarOf={avatarOf}
+                  hintId={`msg-keys-${channel.id}`}
+                  actions={rowActions}
+                />
               )
             })}
             {messages.length === 0 && <p className="faint small msg-first">Todavía no hay mensajes. Escribí el primero.</p>}
@@ -817,6 +946,11 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
               }
             }}
           />
+          {uploading && (
+            <button type="button" className="btn ghost sm" onClick={() => uploadCtl.current?.abort()}>
+              <X size={14} /> Cancelar subida
+            </button>
+          )}
           <button className="btn primary sm" disabled={sending || (!text.trim() && drafts.length === 0)}>
             {sending ? <span className="spinner" /> : <Send size={14} />} {uploading ? (done > 0 ? `Subiendo ${Math.round((done / Math.max(1, total)) * 100)}%` : 'Preparando') : 'Enviar'}
           </button>

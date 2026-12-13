@@ -140,6 +140,7 @@ export async function uploadAttachment(
   if (!token) throw new Error('Sesión vencida, volvé a iniciar sesión')
   const path = `${serverId}/${channelId}/${crypto.randomUUID()}-${safeName(file.name)}`
   const dims = await measure(file)
+  if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError')
 
   await new Promise<void>((resolve, reject) => {
     const xhr = new XMLHttpRequest()
@@ -169,6 +170,11 @@ export async function uploadAttachment(
   })
 
   return { path, name: file.name, size: file.size, mime: file.type || 'application/octet-stream', ...dims }
+}
+
+/** Borra archivos ya subidos de un envío que no llegó a guardarse (cancelado o con error). */
+export function discardUploads(paths: string[]) {
+  if (paths.length) void supabase.storage.from(BUCKET).remove(paths)
 }
 
 // ─── URLs firmadas (bucket privado) ────────────────────────────────────────

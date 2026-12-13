@@ -318,3 +318,5 @@ button.msg-quote:hover { background: var(--bg-3); border-left-color: var(--accen
 .mention-item:hover, .mention-item:focus-visible { background: var(--bg-4); }
 .mention-item-body { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; flex: 1; }
 .mention-item-text { color: var(--text-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.msg:focus { outline: none; }
+.msg:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--bg-2) 70%, transparent); }

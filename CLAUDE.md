@@ -158,7 +158,11 @@ Funciona:
 - Agregado tras la revisión: pulsar para hablar global con tecla configurable (Ajustes > Atajos, `settings.pttKey`), aviso flotante de conexión (`ConnectionBanner`), chat lateral dentro de la llamada, prueba de audio antes de la primera llamada (`AudioCheckDialog`, `settings.audioChecked`), volumen por persona para todos desde el panel de gente, bandeja de menciones (`MentionsInbox`), vista automática "quien habla" desde 7 tarjetas, separadores del chat con estilo de dial.
 - Textos en voseo en toda la app y en las edge functions. Los mensajes de las funciones SQL siguen en "tú" en la base; `errorMessage` (`shared/errors.ts`) los traduce a voseo.
 - Barra inferior: bajo 1240 px los botones usan un texto corto (`TxLabel` en `Transmitter.tsx`: "Pantalla", "Fuente", "Dejar", "Mantené V"), nunca sólo el icono; la columna derecha nunca se achica por debajo de su contenido (probado a 960 px, el mínimo de la ventana).
-- Pendientes de la revisión (no críticos): acciones de mensajes con teclado, subidas cancelables, re-render del chat por tecla, huecos SSRF menores en `link-preview`, presencia que confía en `payload.userId`.
+- Pendientes de la revisión, resueltos (2026-12-13):
+  - Chat: cada mensaje es un `MessageRow` memorizado (escribir no redibuja la lista). Un solo punto de Tab en la lista; flechas, Inicio/Fin, R responde, E edita, Supr borra, Escape vuelve al compositor.
+  - Subidas cancelables ("Cancelar subida"); si una falla o se cancela, se cortan las demás y se borra lo ya subido (`discardUploads`). Se cancelan al salir del canal.
+  - `link-preview`: IPv6 expandida (incluye `::ffff:` en hex, NAT64, 6to4, Teredo, compatibles), más rangos IPv4 reservados, sólo puertos 80/443 y DNS que falla = no se pide.
+  - Presencia firmada: `presence-ticket` firma `{ sub, exp }` con Ed25519 (secret `PRESENCE_SIGNING_KEY`, 12 h); la clave pública va en `features/presence/presenceKey.ts`. Sólo cuentan las entradas cuya clave = `userId` = `sub` del ticket verificado; Shell además filtra a miembros y toma nombre y avatar de la base. Los clientes anteriores a esta versión no aparecen en la presencia de los nuevos.
 
 - Amigos e invitar rápido: botón "Invitar" en la cabecera de canales (`InviteDialog`, reusa `InviteSection` con la lista de amigos), "Amigos" en la barra superior con contador y aviso, "Agregar a amigos" en el menú de cada persona. Imagen de la estación en Ajustes > General (recorte cuadrado de 256 px en WebP; `StationMark` acepta `icon`).
 
