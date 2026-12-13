@@ -9,6 +9,7 @@ import { Emblem } from '@/brand/Emblem'
 import { ACCENTS, THEMES, settingsStore, useSettings, type ScreenQuality } from './settingsStore'
 import { useDevices } from './useDevices'
 import { SCREEN_QUALITY } from '@/features/voice/screenQuality'
+import { DEFAULT_PTT_KEY, pttKeyName } from '@/features/voice/pttKeys'
 import { UpdateStatus } from '@/features/update/UpdateStatus'
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
@@ -107,7 +108,7 @@ export function AppearanceSection() {
 
 // ─── Voz y video ─────────────────────────────────────────────────────────────
 
-function MicTest() {
+export function MicTest() {
   const s = useSettings()
   const [level, setLevel] = useState(0)
   const [testing, setTesting] = useState(false)
@@ -190,7 +191,7 @@ function CameraTest() {
   )
 }
 
-function DeviceSelect({ kind, value, onChange }: { kind: MediaDeviceKind; value: string; onChange: (id: string) => void }) {
+export function DeviceSelect({ kind, value, onChange }: { kind: MediaDeviceKind; value: string; onChange: (id: string) => void }) {
   const devices = useDevices(kind)
   return (
     <select className="select" value={value} onChange={(e) => onChange(e.target.value)}>
@@ -306,7 +307,6 @@ export function SoundsSection() {
           ))}
         </div>
       </div>
-      <UpdateStatus />
     </>
   )
 }
@@ -317,11 +317,62 @@ const Keys = ({ keys }: { keys: string[] }) => (
   <span className="kbd">{keys.map((k) => <kbd key={k}>{k}</kbd>)}</span>
 )
 
+function PushToTalkKeyRow() {
+  const s = useSettings()
+  const [available, setAvailable] = useState<boolean | null>(null)
+  const [capturing, setCapturing] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    void window.hertzone.pushToTalk.available().then((ok) => alive && setAvailable(ok))
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  const choose = async () => {
+    setCapturing(true)
+    try {
+      const vk = await window.hertzone.pushToTalk.capture()
+      if (vk) settingsStore.set({ pttKey: vk })
+    } finally {
+      setCapturing(false)
+    }
+  }
+
+  const hint =
+    available === false
+      ? 'El componente de teclado no está instalado: la tecla sólo funciona con Hertzone al frente.'
+      : capturing
+        ? 'Apretá la tecla o el botón lateral del mouse que quieras usar. Esc cancela.'
+        : 'Se mantiene apretada para hablar en los canales con pulsar para hablar. Funciona aunque estés en un juego.'
+
+  return (
+    <Row title="Pulsar para hablar" hint={hint}>
+      <span className="row" style={{ gap: 8 }}>
+        <Keys keys={[pttKeyName(s.pttKey)]} />
+        <button className="btn sm" onClick={() => void choose()} disabled={capturing || available === null}>
+          {capturing && <span className="spinner" />}
+          {capturing ? 'Esperando tecla…' : 'Cambiar tecla'}
+        </button>
+        {s.pttKey !== DEFAULT_PTT_KEY && !capturing && (
+          <button className="btn ghost sm" onClick={() => settingsStore.set({ pttKey: DEFAULT_PTT_KEY })}>
+            Volver a V
+          </button>
+        )}
+      </span>
+    </Row>
+  )
+}
+
 export function ShortcutsSection() {
   const s = useSettings()
   return (
     <>
-      <p className="muted">Controla tu micrófono sin salir del juego.</p>
+      <p className="muted">Controlá tu micrófono sin salir del juego.</p>
+      <div className="settings-card">
+        <PushToTalkKeyRow />
+      </div>
       <div className="settings-card">
         <Row title="Atajos globales" hint="Funcionan aunque Hertzone esté en segundo plano.">
           <Switch checked={s.globalShortcuts} onChange={(v) => settingsStore.set({ globalShortcuts: v })} label="Atajos globales" />

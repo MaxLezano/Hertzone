@@ -72,3 +72,20 @@
 /* En pantalla completa, los controles quedan visibles arriba y el video ocupa todo. */
 .tile:fullscreen .tile-actions { opacity: 1; }
 .tile:fullscreen video { object-fit: contain; }
+
+/* Chat lateral dentro de la llamada */
+.stage-row { flex: 1; min-height: 0; display: flex; }
+.stage-row > .stage { min-width: 0; }
+.call-chat {
+  width: clamp(18rem, 30vw, 24rem); flex-shrink: 0; min-height: 0; display: flex; flex-direction: column;
+  background: var(--bg-1); border-left: 1px solid var(--line); animation: enter 200ms var(--ease);
+}
+.call-chat-pick { display: flex; gap: 0.35rem; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.call-chat-pick .btn { flex-shrink: 0; max-width: 11rem; }
+.text-view.compact .text-head { padding-inline: 0.75rem; }
+.text-view.compact .text-head p { display: none; }
+
+/* Cambio entre "quien habla" y grilla (flota, no ocupa lugar) */
+.stage-main { position: relative; }
+.stage-layout-btn { position: absolute; top: 0.6rem; right: 0.6rem; z-index: 3; background: color-mix(in srgb, var(--bg-1) 85%, transparent); backdrop-filter: blur(6px); }
+.stage-grid { position: relative; }

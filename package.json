@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "dist": "npm run native && electron-vite build && electron-builder --win --publish never",
     "icons": "node scripts/generate-icons.mjs",
-    "native": "native\\loopback\\build.cmd",
+    "native": "native\\loopback\\build.cmd && native\\keys\\build.cmd",
     "release": "node scripts/release.mjs"
   },
   "build": {
@@ -32,6 +32,10 @@
       {
         "from": "resources/hz-loopback.exe",
         "to": "hz-loopback.exe"
+      },
+      {
+        "from": "resources/hz-keys.exe",
+        "to": "hz-keys.exe"
       }
     ],
     "win": {

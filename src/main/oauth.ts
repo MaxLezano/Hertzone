@@ -13,9 +13,9 @@ const escapeHtml = (s: string) =>
 
 const page = (title: string, msg: string): string =>
   `<!doctype html><meta charset="utf-8"><title>Hertzone</title>
-<body style="font-family:system-ui,sans-serif;background:#0B1017;color:#EEF2F7;display:grid;place-items:center;height:100vh;margin:0">
+<body style="font-family:system-ui,sans-serif;background:#0C0B0A;color:#F4EFE8;display:grid;place-items:center;height:100vh;margin:0">
 <div style="text-align:center;max-width:420px"><h1 style="margin:0 0 8px">${escapeHtml(title)}</h1>
-<p style="color:#A9B6C6">${escapeHtml(msg)}</p></div></body>`
+<p style="color:#B9B1A7">${escapeHtml(msg)}</p></div></body>`
 
 /**
  * Levanta un servidor local de un solo uso que recibe el ?code= del flujo PKCE.

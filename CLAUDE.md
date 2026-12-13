@@ -27,7 +27,10 @@ Repo: https://github.com/MaxLezano/Hertzone (rama `main`).
   - Edge Functions: `livekit-token`, `moderation`, `link-preview` y `storage-cleanup` (la llama pg_cron).
 - LiveKit Cloud (`wss://hertzone-85203w8c.livekit.cloud`) con `livekit-client` y `@livekit/components-react`. En el servidor se usa `npm:livekit-server-sdk@2`.
 - Helper nativo `native/loopback` (C++, WASAPI process loopback excluyendo el árbol de procesos de Hertzone). Comparte el audio de la PC sin las voces de la llamada. Necesita Windows 10 2004 o superior.
+- Helper nativo `native/keys` (`hz-keys.exe`, ganchos WH_KEYBOARD_LL/WH_MOUSE_LL): pulsar para hablar global, también dentro de juegos. Protocolo por stdin (`watch <vk>`, `capture`) y stdout (`down`/`up`/`key <vk>`/`cancel`). Lo maneja `src/main/pushToTalk.ts`; sólo corre en llamadas con pulsar para hablar o al elegir la tecla. No ve teclas si el juego corre como administrador y Hertzone no.
 - Fuente Archivo variable (`@fontsource-variable/archivo/wdth.css`). Iconos de `lucide-react`.
+- Marca (0.2.0): el logo es una H cuyo travesaño es una onda, con un punto que la recorre (`brand/Emblem.tsx`; la web lo dibuja igual en `site/app.js`). `build/logo.svg` genera los iconos con `npm run icons`.
+- Paleta por defecto: neutros cálidos (`#0c0b0a` a `#2c2926`, texto `#f4efe8`), acento `#ff8a2a` y `--signal` derivado del acento (no fijo). Sin aqua. La web usa los mismos tokens.
 
 ## Estructura
 
@@ -58,7 +61,7 @@ supabase/functions   livekit-token, moderation, link-preview, storage-cleanup
 - `npm run dev`: desarrollo (dejarlo corriendo en segundo plano).
 - `npx tsc --noEmit -p tsconfig.json`: chequeo de tipos. Correrlo después de cada cambio.
 - `npx electron-vite build`: build de comprobación.
-- `npm run native`: compila `resources/hz-loopback.exe` (VS Build Tools). `npm run dist` lo hace solo y además genera el instalador (`release/Hertzone-Setup-<versión>.exe`, sin publicar).
+- `npm run native`: compila `resources/hz-loopback.exe` y `resources/hz-keys.exe` (VS Build Tools). `npm run dist` lo hace solo y además genera el instalador (`release/Hertzone-Setup-<versión>.exe`, sin publicar).
 - `npm run release` (`scripts/release.mjs`): publica una versión en GitHub Releases. Antes: escribir `release-notes/<versión>.md` (en español, para los amigos) y `npm version patch|minor` (crea commit y tag). Exige el árbol limpio, corre `dist`, hace `git push --follow-tags` y sube el `.exe`, el `.blockmap` y `latest.yml` con `gh`. Publicar es hacia afuera: pedir confirmación al usuario.
 - En PowerShell `npx.ps1` está bloqueado: el usuario tiene que usar `npx.cmd`. Desde Bash funciona `npx`.
 - Para reiniciar la app de desarrollo:
@@ -98,6 +101,7 @@ supabase/functions   livekit-token, moderation, link-preview, storage-cleanup
 7. `20261214000000_unread_mentions`: `messages.mentions`/`mention_all` (los fija el trigger desde `<@uuid>` y `<@todos>`, este último sólo moderadores+), tabla `channel_reads`, RPCs `mark_channel_read` y `unread_summary`.
 8. `20261215000000_edit_reply_reactions`: `messages.edited_at`/`reply_to` (el autor citado cuenta como mención), `extract_mentions`, RPC `edit_message` (sólo el autor), tabla `message_reactions` (tipos fijos `mas_uno`, `corazon`, `risa`, `fuego`, `listo`, `visto`, `duda`; 20 cada 10 s) en Realtime.
 9. `20261216000000_storage_quotas`: bucket `attachments` a 25 MB, índice GIN en `messages.attachments`, tabla `maintenance_runs` + `claim_maintenance`, `attachments_to_purge` y `mark_attachments_expired` (sólo `service_role`), pg_cron + pg_net con el job `hertzone-storage-cleanup` (04:17 UTC).
+10. `20261217000000_mod_delete_rank`: los moderadores sólo borran mensajes y adjuntos de rangos menores.
 
 ## Reglas de negocio
 
@@ -140,6 +144,13 @@ Funciona:
   - Probado empaquetado (2026-12-12): sin releases muestra "Todavía no hay versiones publicadas.".
   - Primera release publicada: `v0.1.0` (2026-12-12), instalada en la PC del usuario en `%LOCALAPPDATA%\Programs\Hertzone`. Las copias anteriores no tenían actualizador; desde esta, las siguientes llegan solas. `app-update.yml` sólo se genera con el target NSIS, no con `--dir`.
 - Firma del instalador: lista pero sin certificado. Si se definen `CSC_LINK` (ruta o base64 del `.pfx`) y `CSC_KEY_PASSWORD`, electron-builder firma con SHA-256 y sello de tiempo de DigiCert. Sin firma, SmartScreen avisa al instalar. Al firmar, agregar `win.publisherName` para que el updater verifique la firma de las actualizaciones (no antes: rechazaría las versiones sin firmar).
+
+- Revisión de QA y UX/UI (2026-12-12), arreglos aplicados:
+  - Sólo la URL exacta de `out/renderer/index.html` cuenta como propia (IPC, permisos, navegación) y la ventana ignora archivos soltados fuera del chat.
+  - Al desmontarse `VoiceProvider` (sesión cerrada) se corta la llamada; al cambiar de canal se pide el token antes de dejar el anterior (canal lleno = seguís donde estabas).
+  - Error al cargar estaciones muestra "Reintentar"; tema Papel usa `--accent-text` (`:root[data-theme=papel]`).
+- Agregado tras la revisión: pulsar para hablar global con tecla configurable (Ajustes > Atajos, `settings.pttKey`), aviso flotante de conexión (`ConnectionBanner`), chat lateral dentro de la llamada, prueba de audio antes de la primera llamada (`AudioCheckDialog`, `settings.audioChecked`), volumen por persona para todos desde el panel de gente, bandeja de menciones (`MentionsInbox`), vista automática "quien habla" desde 7 tarjetas, separadores del chat con estilo de dial.
+- Pendientes de la revisión (no críticos): voseo en todos los textos (gran parte sigue en "tú"), botones de la barra inferior sin texto bajo 1240 px, acciones de mensajes con teclado, subidas cancelables, re-render del chat por tecla, huecos SSRF menores en `link-preview`, presencia que confía en `payload.userId`.
 
 Ideas pendientes (preguntar al usuario la prioridad antes de empezar):
 - Migrar a un LiveKit propio en un VPS cuando haga falta (sólo cambian la URL y las claves).

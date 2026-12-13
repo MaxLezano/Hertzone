@@ -117,7 +117,7 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 14px; heigh
 .menu-item.danger { color: var(--danger); }
 .menu-item.danger:hover { background: var(--danger-soft); }
 .menu-item.checked { color: var(--text); }
-.menu-item .check { margin-left: auto; color: var(--accent); flex-shrink: 0; }
+.menu-item .check { margin-left: auto; color: var(--accent-text); flex-shrink: 0; }
 .menu-sep { height: 1px; background: var(--line); margin: 0.3rem 0; }
 .menu-title { padding: 0.4rem 0.6rem 0.25rem; }
 
@@ -147,20 +147,24 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 14px; heigh
 .empty h3 { color: var(--text); font-size: 1.05rem; }
 .empty p { max-width: 26rem; }
 
-/* ─── Emblema ─── */
+/* ─── Emblema: H con travesaño de onda ─── */
 .emblem { color: var(--text); flex-shrink: 0; overflow: visible; }
 .emblem-wave { will-change: transform; }
-/* El punto se queda en x=32 y sube y baja siguiendo la onda que pasa debajo. Su animación
-   arranca en la fase que la onda tiene en x=32 al inicio (el 60 % del periodo): de ahí el retraso de -0,6 × duración. */
-.emblem-dot { transform: translateY(var(--emblem-rest)); will-change: transform; }
-.emblem-idle .emblem-wave { animation: emblem-wave 2.4s linear infinite; }
-.emblem-idle .emblem-dot { animation: emblem-ride 2.4s -1.44s infinite; }
+/* El punto queda en x=32 y sube y baja con la onda que pasa por debajo. Arranca en la cresta
+   (un cuarto de periodo): de ahí el retraso de -1/4 de la duración. */
+.emblem-dot { transform: translateY(calc(var(--emblem-h) * -1)); will-change: transform; }
+.emblem-idle .emblem-wave { animation: emblem-wave 2.6s linear infinite; }
+.emblem-idle .emblem-dot { animation: emblem-ride 2.6s -0.65s infinite; }
 .emblem-live .emblem-wave { animation: emblem-wave 1.1s linear infinite; }
-.emblem-live .emblem-dot { animation: emblem-ride 1.1s -0.66s infinite, blink 1.1s ease-in-out infinite; }
+.emblem-live .emblem-dot { animation: emblem-ride 1.1s -0.275s infinite; }
+.emblem-live .emblem-dot { fill: var(--accent); }
 .emblem-tuning .emblem-wave { animation: emblem-wave 0.8s linear infinite; }
-.emblem-tuning .emblem-dot { animation: emblem-ride 0.8s -0.48s infinite; }
-.emblem-tuning .emblem-ring { stroke-dasharray: 4 6; transform-origin: 32px 32px; animation: spin 3s linear infinite; }
-@keyframes emblem-wave { to { transform: translateX(-20px); } }
+.emblem-tuning .emblem-dot { animation: emblem-ride 0.8s -0.2s infinite; }
+/* Sintonizando: los trazos de la H laten alternados, como buscando la frecuencia. */
+.emblem-tuning .emblem-stem { animation: emblem-stem 1.2s ease-in-out infinite alternate; }
+.emblem-tuning .emblem-stem-b { animation-delay: -0.6s; }
+@keyframes emblem-stem { from { opacity: 1; } to { opacity: 0.35; } }
+@keyframes emblem-wave { to { transform: translateX(-22px); } }
 /* Cada medio periodo es un arco parabólico: estas curvas reproducen 2u - u² y u² exactamente. */
 @keyframes emblem-ride {
   0% { transform: translateY(0); animation-timing-function: cubic-bezier(0.3333, 0.6667, 0.6667, 1); }
@@ -172,3 +176,7 @@ input[type='range']::-webkit-slider-thumb { appearance: none; width: 14px; heigh
 .icon-btn.danger:hover:not(:disabled) { color: var(--live); }
 .icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
 .segmented.wide { display: flex; } .segmented.wide button { flex: 1; justify-content: center; }
+
+/* Volumen personal dentro del menú de una persona */
+.menu-volume { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.35rem 0.6rem 0.5rem; }
+.menu-volume input { width: 100%; }

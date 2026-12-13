@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useSpeakingParticipants } from '@livekit/components-react'
-import { ArrowRightLeft, Crown, PhoneOff, Radio, Shield, ShieldCheck, UserMinus } from 'lucide-react'
+import { useMaybeRoomContext, useSpeakingParticipants } from '@livekit/components-react'
+import { ArrowRightLeft, Crown, PhoneOff, Radio, Shield, ShieldCheck, UserMinus, Volume2 } from 'lucide-react'
+import { participantVolumes } from '@/features/voice/participantVolumes'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import type { Member, Role } from '@/features/servers/serverApi'
@@ -39,6 +40,27 @@ function RoleMark({ role }: { role: Role | undefined }) {
   if (role === 'admin') return <ShieldCheck size={12} className="role-mark admin" aria-label="Admin" data-tip="Admin" />
   if (role === 'mod') return <Shield size={12} className="role-mark mod" aria-label="Moderador" data-tip="Moderador" />
   return null
+}
+
+/** Volumen personal de alguien (sólo lo escuchás vos). Se aplica en vivo si está en tu llamada. */
+function VolumeRow({ userId, name }: { userId: string; name: string }) {
+  const room = useMaybeRoomContext()
+  const [volume, setVolume] = useState(() => participantVolumes.get(userId))
+  const change = (v: number) => {
+    setVolume(v)
+    participantVolumes.set(userId, v)
+    room?.remoteParticipants.get(userId)?.setVolume(v)
+  }
+  return (
+    <div className="menu-volume">
+      <span className="label row" style={{ gap: 6 }}>
+        <Volume2 size={12} /> Volumen para vos
+        <span className="grow" />
+        <span className="mono faint">{Math.round(volume * 100)} %</span>
+      </span>
+      <input type="range" min={0} max={1} step={0.01} value={volume} aria-label={`Volumen de ${name}`} onChange={(e) => change(Number(e.target.value))} />
+    </div>
+  )
 }
 
 type PersonProps = {
@@ -85,17 +107,18 @@ export function PeoplePanel(p: Props) {
         <Avatar name={x.name} url={x.url} size={28} speaking={x.speaking} online={!x.offline} />
         <span className="ellipsis strong small">{x.name}</span>
         <RoleMark role={x.role} />
-        {x.self && <span className="tag faint tiny">Tú</span>}
+        {x.self && <span className="tag faint tiny">Vos</span>}
       </>
     )
-    if (!canModerate) return <div key={x.userId} className={`person ${x.offline ? 'offline' : ''}`}>{body}</div>
+    // Sin menú sólo para uno mismo: a los demás todos les pueden ajustar el volumen.
+    if (x.self) return <div key={x.userId} className={`person ${x.offline ? 'offline' : ''}`}>{body}</div>
     return (
       <PersonMenu
         key={x.userId}
         label={`Acciones para ${x.name}`}
-        className={`person actionable ${x.offline ? 'offline' : ''} ${x.voiceChannelId ? 'draggable' : ''}`}
+        className={`person actionable ${x.offline ? 'offline' : ''} ${canModerate && x.voiceChannelId ? 'draggable' : ''}`}
         body={body}
-        drag={x.voiceChannelId ? { userId: x.userId, name: x.name, fromChannelId: x.voiceChannelId } : undefined}
+        drag={canModerate && x.voiceChannelId ? { userId: x.userId, name: x.name, fromChannelId: x.voiceChannelId } : undefined}
       >
         {(close) => (
           <>
@@ -103,7 +126,9 @@ export function PeoplePanel(p: Props) {
               <span className="strong small ellipsis grow">{x.name}</span>
               <span className={`chip role-${x.role ?? 'member'}`}>{ROLE_LABEL[x.role ?? 'member']}</span>
             </div>
-            {x.voiceChannelId && (
+            <div className="menu-sep" />
+            <VolumeRow userId={x.userId} name={x.name} />
+            {canModerate && x.voiceChannelId && (
               <>
                 <div className="menu-sep" />
                 <span className="label menu-title">Mover a</span>
@@ -121,7 +146,7 @@ export function PeoplePanel(p: Props) {
                       <ArrowRightLeft size={14} />
                       <span className="mono faint tiny">{channelNumber(i)}</span>
                       <span className="ellipsis">{c.name}</span>
-                      {here && <span className="check tiny">Está aquí</span>}
+                      {here && <span className="check tiny">Está acá</span>}
                     </button>
                   )
                 })}
@@ -148,10 +173,10 @@ export function PeoplePanel(p: Props) {
                 ))}
               </>
             )}
-            <div className="menu-sep" />
-            <button role="menuitem" className="menu-item danger" onClick={() => (close(), p.actions.kick(x.userId, x.name))}>
+            {canModerate && <div className="menu-sep" />}
+            {canModerate && <button role="menuitem" className="menu-item danger" onClick={() => (close(), p.actions.kick(x.userId, x.name))}>
               <UserMinus size={14} /> Expulsar de la estación
-            </button>
+            </button>}
           </>
         )}
       </PersonMenu>
@@ -177,7 +202,7 @@ export function PeoplePanel(p: Props) {
         )
       })}
       <div className="people-group">
-        <span className="label">En línea · {free.length}</span>
+        <span className="label">Disponibles · {free.length}</span>
         {free.length === 0 && <p className="faint tiny" style={{ padding: '0 0.5rem' }}>Todos están en un canal.</p>}
         {free.map((u) => (
           person({ userId: u.userId, name: u.name, url: u.avatarUrl, role: roleOf.get(u.userId), self: u.userId === p.myId })
@@ -185,7 +210,7 @@ export function PeoplePanel(p: Props) {
       </div>
       {offline.length > 0 && (
         <div className="people-group">
-          <span className="label">Desconectados · {offline.length}</span>
+          <span className="label">Fuera del aire · {offline.length}</span>
           {offline.map((m) => (
             person({ userId: m.user_id, name: m.display_name, url: m.avatar_url, role: m.role, offline: true, self: m.user_id === p.myId })
           ))}

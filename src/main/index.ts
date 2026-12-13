@@ -1,7 +1,9 @@
 import { app, BrowserWindow, desktopCapturer, globalShortcut, ipcMain, session, shell, type IpcMainInvokeEvent } from 'electron'
 import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { startOAuthCallbackServer, OAUTH_REDIRECT_URL } from './oauth'
 import { startSystemAudio, stopSystemAudio } from './systemAudio'
+import { capturePushToTalkKey, pushToTalkAvailable, stopPushToTalk, watchPushToTalk } from './pushToTalk'
 import { checkForUpdates, getUpdateState, installUpdate, startUpdater } from './updater'
 
 const PROTOCOL = 'hertzone'
@@ -60,14 +62,19 @@ function bootstrap(): void {
   app.on('will-quit', () => {
     globalShortcut.unregisterAll()
     stopSystemAudio()
+    stopPushToTalk()
   })
   app.on('window-all-closed', () => app.quit())
 }
 
 // ─── Ventana ────────────────────────────────────────────────────────────────
 
+// Sólo nuestra página cuenta como propia. Aceptar cualquier file:// dejaba que un .html soltado en
+// la ventana (o al que se navegara) usara el preload, los permisos y el localStorage con la sesión.
+const APP_FILE_URL = pathToFileURL(join(__dirname, '../renderer/index.html')).href
+const withoutHashOrQuery = (url: string): string => url.split('#')[0].split('?')[0]
 const isAppUrl = (url: string): boolean =>
-  DEV_URL ? url.startsWith(DEV_URL) : url.startsWith('file://')
+  DEV_URL ? url.startsWith(DEV_URL) : withoutHashOrQuery(url) === APP_FILE_URL
 
 function createWindow(): void {
   mainWindow = new BrowserWindow({
@@ -77,7 +84,7 @@ function createWindow(): void {
     minHeight: 620,
     title: 'Hertzone',
     icon: app.isPackaged ? join(process.resourcesPath, 'icon.png') : join(__dirname, '../../build/icon.png'),
-    backgroundColor: '#0B1017',
+    backgroundColor: '#0C0B0A',
     autoHideMenuBar: true,
     // Sin barra de título de Windows: la app dibuja la suya (se conservan bordes, ajuste y Aero Snap).
     titleBarStyle: 'hidden',
@@ -198,6 +205,16 @@ function registerIpc(): void {
   })
   handle('screen:select-source', (id: string) => {
     selectedScreenSourceId = typeof id === 'string' ? id : null
+  })
+
+  handle('ptt:available', () => pushToTalkAvailable())
+  handle('ptt:watch', (...args: unknown[]) => {
+    const event = args[args.length - 1] as IpcMainInvokeEvent
+    return watchPushToTalk(event.sender, typeof args[0] === 'number' ? args[0] : 0)
+  })
+  handle('ptt:capture', (...args: unknown[]) => {
+    const event = args[args.length - 1] as IpcMainInvokeEvent
+    return capturePushToTalkKey(event.sender)
   })
 
   handle('shortcuts:set-enabled', (enabled: boolean) => {

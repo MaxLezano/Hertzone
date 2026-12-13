@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { DisconnectReason, RemoteParticipant, Room, RoomEvent, Track, type RemoteTrack } from 'livekit-client'
 import { RoomAudioRenderer, RoomContext } from '@livekit/components-react'
+import { matchesKeyboardEvent } from './pttKeys'
 import { config } from '@/shared/config'
 import { errorMessage } from '@/shared/errors'
 import { playSound, type SoundName } from '@/shared/sound/sounds'
@@ -126,26 +127,47 @@ export function VoiceProvider({ children, onError, onNotice }: { children: React
     if (ch.type === 'texto') return
     if (channelRef.current?.id === ch.id) return // ya conectado o conectando a este canal
     const seq = ++joinSeq.current
+    // La sala actual sigue viva hasta tener el permiso del canal nuevo: si el canal está lleno
+    // o el servidor rechaza, se vuelve a la llamada anterior en vez de quedar afuera de todo.
     const previous = roomRef.current
-    roomRef.current = null
+    const previousChannel = channelRef.current
     channelRef.current = ch
-    setRoom(null)
     setChannel(ch)
     setStatus('connecting')
-    setConnectedAt(null)
-    setTalkingState(false)
-    if (ch.join_muted || ch.voice_mode === 'silencio') setSelfMuted(true)
-    if (previous) await previous.disconnect()
+    let previousClosed = !previous
+
+    /** Falló el intento: volver a la llamada anterior si sigue abierta; si no, quedar sin llamada. */
+    const fail = (msg: string) => {
+      joinSeq.current++
+      if (!previousClosed && previous && previousChannel && roomRef.current === previous) {
+        channelRef.current = previousChannel
+        setChannel(previousChannel)
+        setStatus('connected')
+      } else {
+        reset()
+      }
+      onErrorRef.current(msg)
+    }
 
     const timeout = setTimeout(() => {
-      if (seq !== joinSeq.current || roomRef.current) return
-      joinSeq.current++
-      reset()
-      onErrorRef.current('La conexión tardó demasiado. Revisa tu internet e inténtalo de nuevo.')
+      if (seq !== joinSeq.current || (roomRef.current && roomRef.current !== previous)) return
+      fail('La conexión tardó demasiado. Revisá tu internet y probá de nuevo.')
     }, CONNECT_TIMEOUT_MS)
 
     try {
       const { token, listenOnly: lo, silent, allowCamera, allowScreen } = await fetchLivekitToken(ch.id)
+      if (seq !== joinSeq.current) return
+      // Con el permiso en mano, ahora sí se deja la llamada anterior.
+      roomRef.current = null
+      channelRef.current = ch // por si la sala anterior se cayó sola mientras tanto
+      setChannel(ch)
+      setStatus('connecting')
+      setRoom(null)
+      setConnectedAt(null)
+      setTalkingState(false)
+      if (ch.join_muted || ch.voice_mode === 'silencio') setSelfMuted(true)
+      previousClosed = true
+      if (previous) await previous.disconnect()
       if (seq !== joinSeq.current) return
       const s = settingsStore.get()
       const music = ch.kind === 'musica'
@@ -211,8 +233,7 @@ export function VoiceProvider({ children, onError, onNotice }: { children: React
     } catch (e) {
       clearTimeout(timeout)
       if (seq !== joinSeq.current) return
-      reset()
-      onErrorRef.current(`No se pudo entrar al canal: ${errorMessage(e)}`)
+      fail(`No se pudo entrar al canal: ${errorMessage(e)}`)
     }
   }, [syncMic])
 
@@ -314,11 +335,41 @@ export function VoiceProvider({ children, onError, onNotice }: { children: React
       }),
     []
   )
+  // Pulsar para hablar global: el componente nativo avisa aunque el foco esté en un juego.
+  // Sólo se vigila la tecla mientras estoy en una llamada con pulsar para hablar.
+  const globalPtt = useRef(false)
+  useEffect(() => {
+    if (!room || !pushToTalk) return
+    let alive = true
+    void window.hertzone.pushToTalk.watch(settings.pttKey).then((ok) => {
+      if (alive) globalPtt.current = ok
+    })
+    const off = window.hertzone.pushToTalk.onState((s) => {
+      if (!roomRef.current) return
+      // Escribiendo en Hertzone, la tecla es texto (si es una letra) y no habla.
+      if (s === 'down' && document.hasFocus() && isTyping()) return
+      setTalking(s === 'down')
+    })
+    return () => {
+      alive = false
+      globalPtt.current = false
+      off()
+      void window.hertzone.pushToTalk.watch(0)
+      setTalking(false)
+    }
+  }, [room, pushToTalk, settings.pttKey, setTalking])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!roomRef.current) return
-      // Pulsar para hablar: mantener V (fuera de campos de texto).
-      if (state.current.channel?.voice_mode === 'ptt' && e.code === 'KeyV' && !e.repeat && !isTyping()) {
+      // Pulsar para hablar dentro de la ventana, si no está el componente global (fuera de campos de texto).
+      if (
+        !globalPtt.current &&
+        state.current.channel?.voice_mode === 'ptt' &&
+        matchesKeyboardEvent(settingsStore.get().pttKey, e) &&
+        !e.repeat &&
+        !isTyping()
+      ) {
         setTalking(e.type === 'keydown')
         return
       }
@@ -342,7 +393,17 @@ export function VoiceProvider({ children, onError, onNotice }: { children: React
   useEffect(() => {
     const bye = () => void roomRef.current?.disconnect()
     window.addEventListener('beforeunload', bye)
-    return () => window.removeEventListener('beforeunload', bye)
+    return () => {
+      window.removeEventListener('beforeunload', bye)
+      // Al desmontarse (por ejemplo, la sesión se cerró en otra PC) se corta la llamada:
+      // si no, los demás te seguirían escuchando mientras ves la pantalla de login.
+      joinSeq.current++
+      const r = roomRef.current
+      roomRef.current = null
+      channelRef.current = null
+      void r?.disconnect()
+      void window.hertzone.shortcuts.setEnabled(false)
+    }
   }, [])
 
   const api: VoiceApi = {

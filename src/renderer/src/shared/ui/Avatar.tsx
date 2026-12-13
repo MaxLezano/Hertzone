@@ -1,5 +1,5 @@
 const PALETTE = [
-  ['#FF8A3D', '#FF5E3A'],
+  ['#FF8A2A', '#FF5A3C'],
   ['#2EC4B6', '#1B8F9E'],
   ['#B18CFF', '#7656F0'],
   ['#FF5E7E', '#D9366A'],

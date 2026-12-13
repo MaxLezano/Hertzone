@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { useParticipants } from '@livekit/components-react'
-import { Link2, Network, Plus, Radio, Users } from 'lucide-react'
+import { Link2, MessageSquare, Network, Plus, Radio, RefreshCw, Users } from 'lucide-react'
 import { signOut } from '@/features/auth/signInWithGoogle'
 import { useServers } from '@/features/servers/useServers'
 import { useMembers } from '@/features/servers/useMembers'
@@ -19,6 +19,10 @@ import { usePresence, type Me } from '@/features/presence/usePresence'
 import { PeoplePanel, type PersonActions } from '@/features/presence/PeoplePanel'
 import { PersonDropProvider } from '@/features/presence/personDrag'
 import { TextChannelView } from '@/features/text/TextChannelView'
+import { ConnectionBanner } from './ConnectionBanner'
+import { MentionsInbox } from '@/features/text/MentionsInbox'
+import { AudioCheckDialog } from '@/features/voice/AudioCheckDialog'
+import { settingsStore } from '@/features/settings/settingsStore'
 import { useUnread } from '@/features/text/useUnread'
 import type { Message } from '@/features/text/messagesApi'
 import { demoPeople, demoStore, isDemoId, useDemo } from '@/features/dev/demo'
@@ -42,7 +46,17 @@ type Dialog =
 
 type EditorState = { channel: Channel | null } | null
 
-function CallHeader({ label, extra = 0, onMap }: { label: string; extra?: number; onMap: () => void }) {
+function CallHeader({
+  label,
+  extra = 0,
+  onMap,
+  chat
+}: {
+  label: string
+  extra?: number
+  onMap: () => void
+  chat?: { open: boolean; unread: number; onToggle: () => void }
+}) {
   const count = useParticipants().length + extra
   return (
     <div className="stage-head">
@@ -51,6 +65,12 @@ function CallHeader({ label, extra = 0, onMap }: { label: string; extra?: number
       <h1 className="ellipsis">{label}</h1>
       <span className="grow" />
       <span className="chip"><Users size={12} /> {count}</span>
+      {chat && (
+        <button className={`btn sm ${chat.open ? '' : 'ghost'}`} onClick={chat.onToggle} aria-pressed={chat.open}>
+          <MessageSquare size={14} /> {chat.open ? 'Ocultar chat' : 'Chat'}
+          {!chat.open && chat.unread > 0 && <span className="count-badge">{chat.unread > 99 ? '99+' : chat.unread}</span>}
+        </button>
+      )}
       <button className="btn ghost sm" onClick={onMap}>
         <Network size={14} /> Ver mapa
       </button>
@@ -73,6 +93,7 @@ export function Shell({ session }: { session: Session }) {
   )
 
   const { servers, loaded, error: serversError, reload: reloadServers } = useServers(me.userId)
+  const [retryingServers, setRetryingServers] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selected = servers.find((s) => s.id === selectedId) ?? null
   const isOwner = selected?.owner_id === me.userId
@@ -82,12 +103,29 @@ export function Shell({ session }: { session: Session }) {
   const perms = permsFor(myRank)
   const [openTextId, setOpenTextId] = useState<string | null>(null)
   const openText = channels.find((c) => c.id === openTextId && c.type === 'texto') ?? null
-  useEffect(() => setOpenTextId(null), [selected?.id])
+  /** Canal a abrir al llegar a otra estación (desde la bandeja de menciones). */
+  const openAfterSwitch = useRef<{ serverId: string; channelId: string } | null>(null)
+  useEffect(() => {
+    const pending = openAfterSwitch.current
+    openAfterSwitch.current = null
+    setOpenTextId(pending && pending.serverId === selected?.id ? pending.channelId : null)
+  }, [selected?.id])
+  const openMention = (serverId: string, channelId: string) => {
+    if (serverId === selected?.id) return setOpenTextId(channelId)
+    openAfterSwitch.current = { serverId, channelId }
+    setSelectedId(serverId)
+  }
   const onInvitationsError = useCallback((m: string) => toast(m, 'error'), [toast])
   const { invitations, loaded: invitationsLoaded, respond } = useInvitations(email, onInvitationsError)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [editor, setEditor] = useState<EditorState>(null)
   const [callView, setCallView] = useState<'stage' | 'map'>('stage')
+  /** Chat lateral dentro de la llamada (un canal de texto de la misma estación). */
+  const [callChatOpen, setCallChatOpen] = useState(false)
+  const [callChatId, setCallChatId] = useState<string | null>(null)
+  const textChannels = channels.filter((c) => c.type === 'texto')
+  const showingStage = !!voice.room && !!voice.channel && selected?.id === voice.channel.server_id && callView === 'stage' && !openText
+  const callChat = callChatOpen && showingStage ? (textChannels.find((c) => c.id === callChatId) ?? textChannels[0] ?? null) : null
 
   // No leídos y menciones de todas mis estaciones.
   const mentionCtx = useRef({ servers, channels, selectedId: selected?.id ?? null, members: realMembers })
@@ -108,7 +146,7 @@ export function Shell({ session }: { session: Session }) {
   )
   const unread = useUnread({
     userId: me.userId,
-    activeId: openText?.id ?? null,
+    activeId: openText?.id ?? callChat?.id ?? null,
     serversKey: servers.map((s) => s.id).join(','),
     onMention
   })
@@ -188,7 +226,16 @@ export function Shell({ session }: { session: Session }) {
     joinFromDeck(c)
   }
 
+  /** Primera llamada: antes se prueba el audio. Después, se entra directo. */
+  const [audioCheckFor, setAudioCheckFor] = useState<{ channel: Channel; fromDeck: boolean } | null>(null)
+  const joinVoice = (c: Channel, fromDeck = false) => {
+    if (!settingsStore.get().audioChecked) return setAudioCheckFor({ channel: c, fromDeck })
+    if (fromDeck) joinFromDeck(c)
+    else void voice.join(c)
+  }
+
   const joinFromDeck = (c: Channel) => {
+    if (!settingsStore.get().audioChecked) return setAudioCheckFor({ channel: c, fromDeck: true })
     setOpenTextId(null)
     setCallView('map')
     setTravelDone(false)
@@ -325,10 +372,29 @@ export function Shell({ session }: { session: Session }) {
 
   let main: React.ReactNode
   if (!loaded) main = <Tuning label="Cargando estaciones" />
+  else if (servers.length === 0 && serversError)
+    // Sin conexión al abrir: no decir "no tenés estaciones", sino que no se pudieron cargar.
+    main = (
+      <div className="center">
+        <EmptyState title="No pudimos cargar tus estaciones" text={serversError}>
+          <button
+            className="btn primary"
+            disabled={retryingServers}
+            onClick={() => {
+              setRetryingServers(true)
+              void reloadServers().finally(() => setRetryingServers(false))
+            }}
+          >
+            {retryingServers ? <span className="spinner" /> : <RefreshCw size={16} />}
+            {retryingServers ? 'Reintentando…' : 'Reintentar'}
+          </button>
+        </EmptyState>
+      </div>
+    )
   else if (servers.length === 0)
     main = (
       <div className="center">
-        <EmptyState title="Todavía no tienes estaciones" text="Crea una para tu grupo o únete con un link público.">
+        <EmptyState title="Todavía no tenés estaciones" text="Creá una para tu grupo o unite con un link público.">
           <button className="btn primary" onClick={() => setDialog({ kind: 'create' })}>
             <Plus size={16} /> Crear estación
           </button>
@@ -362,18 +428,67 @@ export function Shell({ session }: { session: Session }) {
   else if (watchingCall && channelLabel && callView === 'stage')
     main = (
       <>
-        <CallHeader label={channelLabel} extra={demoInCall.length} onMap={() => setCallView('map')} />
+        <CallHeader
+          label={channelLabel}
+          extra={demoInCall.length}
+          onMap={() => setCallView('map')}
+          chat={
+            textChannels.length > 0
+              ? {
+                  open: callChatOpen,
+                  unread: textChannels.reduce((n, c) => n + unread.forChannel(c.id).unread, 0),
+                  onToggle: () => setCallChatOpen((v) => !v)
+                }
+              : undefined
+          }
+        />
         <ChannelStrip
           channels={channels}
           occupants={occupants}
           currentId={voice.channel!.id}
           openId={openTextId}
           connectingId={connectingId}
-          onJoin={(c) => (c.type === 'texto' ? setOpenTextId(c.id) : void voice.join(c))}
+          onJoin={(c) => (c.type === 'texto' ? setOpenTextId(c.id) : joinVoice(c))}
           unread={unread.forChannel}
         />
-        <div className="stage">
-          <VoiceStage demo={demoInCall} />
+        <div className="stage-row">
+          <div className="stage">
+            <VoiceStage demo={demoInCall} />
+          </div>
+          {callChat && (
+            <aside className="call-chat" aria-label="Chat de la estación">
+              {textChannels.length > 1 && (
+                <div className="call-chat-pick" role="tablist" aria-label="Canal de texto">
+                  {textChannels.map((c) => {
+                    const n = unread.forChannel(c.id).unread
+                    return (
+                      <button
+                        key={c.id}
+                        role="tab"
+                        aria-selected={c.id === callChat.id}
+                        className={`btn sm ${c.id === callChat.id ? '' : 'ghost'}`}
+                        onClick={() => setCallChatId(c.id)}
+                      >
+                        <span className="ellipsis">{c.name}</span>
+                        {c.id !== callChat.id && n > 0 && <span className="count-badge">{n > 99 ? '99+' : n}</span>}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+              <TextChannelView
+                key={callChat.id}
+                channel={callChat}
+                me={me}
+                members={members}
+                canModerate={perms.deleteMessages}
+                unreadSince={unread.since}
+                onBack={() => setCallChatOpen(false)}
+                backLabel="Cerrar chat"
+                compact
+              />
+            </aside>
+          )}
         </div>
       </>
     )
@@ -410,6 +525,18 @@ export function Shell({ session }: { session: Session }) {
   return (
     <PersonDropProvider move={personActions.move}>
     <div className="app">
+      <ConnectionBanner />
+      {audioCheckFor && (
+        <AudioCheckDialog
+          channelName={audioCheckFor.channel.name}
+          onClose={() => setAudioCheckFor(null)}
+          onJoin={() => {
+            const { channel: c, fromDeck } = audioCheckFor
+            setAudioCheckFor(null)
+            joinVoice(c, fromDeck)
+          }}
+        />
+      )}
       <TopBar
         me={me}
         email={email}
@@ -419,6 +546,14 @@ export function Shell({ session }: { session: Session }) {
           void voice.leave().then(() => signOut())
         }}
         onAir={inCall}
+        mentions={
+          <MentionsInbox
+            userId={me.userId}
+            unread={Object.values(unread.byServer).reduce((n, x) => n + x.mentions, 0)}
+            servers={servers}
+            onOpen={openMention}
+          />
+        }
         pendingInvites={invitations.length}
         onInvitations={() => setDialog({ kind: 'invitations' })}
         onSettings={() => setDialog({ kind: 'settings', tab: 'account' })}

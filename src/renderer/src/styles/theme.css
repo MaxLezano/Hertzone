@@ -1,23 +1,25 @@
 /* ─── Temas ─── */
+/* Paleta: neutros cálidos (grises con un toque del mismo tono del naranja, ~30°), un naranja
+   de acento y sus vecinos (ámbar para avisos, rojo anaranjado para "en el aire"). La señal
+   (quién habla, puntos vivos) sale del acento mezclado con el texto: siempre combina. */
 :root,
 [data-theme='medianoche'] {
-  --bg-0: #0a0c0f;
-  --bg-1: #101317;
-  --bg-2: #161a20;
-  --bg-3: #1d222a;
-  --bg-4: #262c36;
-  --line: rgb(255 255 255 / 0.07);
-  --line-strong: rgb(255 255 255 / 0.13);
-  --text: #e9edf2;
-  --text-2: #a9b2be;
-  --text-3: #8a94a1;
-  --signal: #3fe0c5;
-  --live: #ff4d5e;
-  --overlay: rgb(4 6 8 / 0.66);
+  --bg-0: #0c0b0a;
+  --bg-1: #131211;
+  --bg-2: #1a1817;
+  --bg-3: #22201e;
+  --bg-4: #2c2926;
+  --line: rgb(255 240 225 / 0.07);
+  --line-strong: rgb(255 240 225 / 0.13);
+  --text: #f4efe8;
+  --text-2: #b9b1a7;
+  --text-3: #918980;
+  --live: #ff5a3c;
+  --overlay: rgb(6 5 4 / 0.68);
   --shadow: 0 12px 32px rgb(0 0 0 / 0.5);
-  --grid-line: rgb(255 255 255 / 0.035);
-  --success: #3dd68c;
-  --warning: #ffc857;
+  --grid-line: rgb(255 240 225 / 0.03);
+  --success: #5ccf8e;
+  --warning: #ffb547;
   color-scheme: dark;
 }
 [data-theme='carbon'] {
@@ -31,7 +33,6 @@
   --text: #efeff1;
   --text-2: #b4b4ba;
   --text-3: #8d8d95;
-  --signal: #3fe0c5;
   --live: #ff4d5e;
   --overlay: rgb(0 0 0 / 0.7);
   --shadow: 0 12px 32px rgb(0 0 0 / 0.6);
@@ -51,7 +52,6 @@
   --text: #eeebf8;
   --text-2: #b6afcf;
   --text-3: #918aab;
-  --signal: #5fe3c4;
   --live: #ff5577;
   --overlay: rgb(5 3 10 / 0.68);
   --shadow: 0 12px 32px rgb(0 0 0 / 0.55);
@@ -60,32 +60,33 @@
   --warning: #ffc857;
   color-scheme: dark;
 }
-[data-theme='papel'] {
-  --bg-0: #e7eaee;
-  --bg-1: #f3f5f7;
-  --bg-2: #ffffff;
-  --bg-3: #eef1f4;
-  --bg-4: #e2e6eb;
-  --line: rgb(14 20 27 / 0.08);
-  --line-strong: rgb(14 20 27 / 0.15);
-  --text: #0f151c;
-  --text-2: #3d4755;
-  --text-3: #505c6e;
-  --signal: #08806f;
-  --live: #b91c1c;
+:root[data-theme='papel'] {
+  /* :root delante: el bloque :root de abajo define --accent-text y, con la misma especificidad, lo pisaba. */
+  --bg-0: #e9e4dc;
+  --bg-1: #f4f0ea;
+  --bg-2: #fffdfa;
+  --bg-3: #efe9e1;
+  --bg-4: #e4ddd3;
+  --line: rgb(28 20 12 / 0.09);
+  --line-strong: rgb(28 20 12 / 0.16);
+  --text: #1a1612;
+  --text-2: #4a4239;
+  --text-3: #625a50;
+  --live: #b8321a;
   --success: #047857;
   --warning: #b45309;
   --accent-text: color-mix(in srgb, var(--accent) 55%, black);
-  --overlay: rgb(20 28 38 / 0.35);
-  --shadow: 0 12px 32px rgb(20 30 45 / 0.16);
+  --overlay: rgb(30 22 14 / 0.35);
+  --shadow: 0 12px 32px rgb(40 28 16 / 0.16);
   --grid-line: rgb(14 20 27 / 0.04);
   color-scheme: light;
 }
 
 :root {
-  --accent: #ff9a3c;
+  --accent: #ff8a2a;
   --accent-ink: #1a0e03;
   --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --signal: color-mix(in srgb, var(--accent) 45%, var(--text));
   --signal-soft: color-mix(in srgb, var(--signal) 14%, transparent);
   --accent-text: var(--accent);
   --danger: var(--live);

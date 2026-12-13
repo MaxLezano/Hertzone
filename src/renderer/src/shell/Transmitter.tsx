@@ -10,6 +10,7 @@ import { useDevices } from '@/features/settings/useDevices'
 import { useVoice } from '@/features/voice/VoiceSession'
 import { ScreenSharePicker, type ShareChoice } from '@/features/voice/ScreenSharePicker'
 import { captureSettings } from '@/features/voice/screenQuality'
+import { pttKeyName } from '@/features/voice/pttKeys'
 import { startSystemAudio, stopSystemAudio } from '@/features/voice/systemAudio'
 
 function DeviceMenu({ kind, label, onSettings }: { kind: 'audioinput' | 'videoinput'; label: string; onSettings: () => void }) {
@@ -155,6 +156,7 @@ type Props = { channelLabel: string | null; onTestAudio: () => void }
 
 export function Transmitter({ channelLabel, onTestAudio }: Props) {
   const voice = useVoice()
+  const { pttKey } = useSettings()
   const micOff = voice.selfMuted || voice.deafened || voice.listenOnly
   const inCall = !!voice.room
 
@@ -194,7 +196,7 @@ export function Transmitter({ channelLabel, onTestAudio }: Props) {
             onMouseLeave={() => voice.talking && voice.setTalking(false)}
             aria-pressed={voice.talking}
           >
-            <Mic size={17} /> {voice.talking ? 'Hablando' : 'Mantén V para hablar'}
+            <Mic size={17} /> {voice.talking ? 'Hablando' : `Mantené ${pttKeyName(pttKey)} para hablar`}
           </button>
         ) : (
           <div className="tx-group">

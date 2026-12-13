@@ -52,6 +52,15 @@ const api = {
   shortcuts: {
     setEnabled: (enabled: boolean): Promise<boolean> => ipcRenderer.invoke('shortcuts:set-enabled', enabled),
     onShortcut: (cb: (action: ShortcutAction) => void) => listen('shortcut', cb)
+  },
+  /** Pulsar para hablar global (funciona con otro programa al frente). vk = tecla virtual de Windows. */
+  pushToTalk: {
+    available: (): Promise<boolean> => ipcRenderer.invoke('ptt:available'),
+    /** Vigila esa tecla (0 = ninguna). false si el componente no está instalado. */
+    watch: (vk: number): Promise<boolean> => ipcRenderer.invoke('ptt:watch', vk),
+    /** La próxima tecla o botón lateral del mouse que se apriete; null si se canceló con Escape. */
+    capture: (): Promise<number | null> => ipcRenderer.invoke('ptt:capture'),
+    onState: (cb: (state: 'down' | 'up') => void) => listen('ptt:state', cb)
   }
 }
 

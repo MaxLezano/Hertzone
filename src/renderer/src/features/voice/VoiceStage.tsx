@@ -1,10 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Track } from 'livekit-client'
-import { useTracks, type TrackReferenceOrPlaceholder } from '@livekit/components-react'
+import { useSpeakingParticipants, useTracks, type TrackReferenceOrPlaceholder } from '@livekit/components-react'
+import { LayoutGrid, UserRound } from 'lucide-react'
 import { DemoTile, ParticipantTile } from './ParticipantTile'
 import type { PresenceUser } from '@/features/presence/usePresence'
 
 const keyOf = (t: TrackReferenceOrPlaceholder) => `${t.participant.identity}:${t.source}`
+
+/** Con más tarjetas que esto, la vista automática pasa a "quien habla" (grande + tira). */
+const SPEAKER_VIEW_FROM = 7
+/** Tiempo mínimo en pantalla grande antes de cambiar a otra persona (evita saltos). */
+const SPEAKER_HOLD_MS = 1800
+
+/** Quién habló último, con un mínimo de permanencia para que la vista no salte a cada ruido. */
+function useActiveSpeaker(): string | null {
+  const speaking = useSpeakingParticipants()
+  const [current, setCurrent] = useState<string | null>(null)
+  const since = useRef(0)
+  const loudest = speaking.find((p) => !p.isLocal)?.identity ?? null
+  useEffect(() => {
+    if (!loudest || loudest === current) return
+    const wait = Math.max(0, since.current + SPEAKER_HOLD_MS - Date.now())
+    const t = setTimeout(() => {
+      since.current = Date.now()
+      setCurrent(loudest)
+    }, wait)
+    return () => clearTimeout(t)
+  }, [loudest, current])
+  return current
+}
 
 /** Columnas para que las tarjetas 16:9 llenen el espacio disponible. */
 function gridColumns(count: number): number {
@@ -25,6 +49,8 @@ export function VoiceStage({ demo = [] }: { demo?: PresenceUser[] }) {
   )
 
   const [focusKey, setFocusKey] = useState<string | null>(null)
+  const [layout, setLayout] = useState<'auto' | 'grid'>('auto')
+  const activeSpeaker = useActiveSpeaker()
   const knownScreens = useRef(new Set<string>())
 
   // Cuando alguien empieza a compartir pantalla, se enfoca automáticamente.
@@ -35,15 +61,37 @@ export function VoiceStage({ demo = [] }: { demo?: PresenceUser[] }) {
     knownScreens.current = new Set(screens.map(keyOf))
   }, [tracks])
 
-  const focused = useMemo(() => tracks.find((t) => keyOf(t) === focusKey) ?? null, [tracks, focusKey])
+  const count = tracks.length + demo.length
+  const crowded = count >= SPEAKER_VIEW_FROM
+  const manual = useMemo(() => tracks.find((t) => keyOf(t) === focusKey) ?? null, [tracks, focusKey])
+  // Vista automática con mucha gente: en grande, la cámara de quien habla (o la primera tarjeta).
+  const auto =
+    !manual && crowded && layout === 'auto'
+      ? (tracks.find((t) => t.source === Track.Source.Camera && t.participant.identity === activeSpeaker) ??
+        tracks.find((t) => !t.participant.isLocal) ??
+        null)
+      : null
+  const focused = manual ?? auto
+  const layoutToggle = crowded && !manual && (
+    <button className="btn sm stage-layout-btn" onClick={() => setLayout((l) => (l === 'auto' ? 'grid' : 'auto'))}>
+      {layout === 'auto' ? <LayoutGrid size={14} /> : <UserRound size={14} />}
+      {layout === 'auto' ? 'Ver grilla' : 'Ver quien habla'}
+    </button>
+  )
   const toggle = (t: TrackReferenceOrPlaceholder) => setFocusKey((k) => (k === keyOf(t) ? null : keyOf(t)))
 
   if (focused) {
-    const others = tracks.filter((t) => keyOf(t) !== focusKey)
+    const others = tracks.filter((t) => keyOf(t) !== keyOf(focused))
     return (
       <div className={`stage-focus ${others.length + demo.length ? '' : 'no-strip'}`}>
         <div className="stage-main">
-          <ParticipantTile trackRef={focused} size="lg" focused onToggleFocus={() => setFocusKey(null)} />
+          <ParticipantTile
+            trackRef={focused}
+            size="lg"
+            focused={!!manual}
+            onToggleFocus={() => (manual ? setFocusKey(null) : toggle(focused))}
+          />
+          {layoutToggle}
         </div>
         {others.length + demo.length > 0 && (
           <div className="stage-strip">
@@ -57,11 +105,10 @@ export function VoiceStage({ demo = [] }: { demo?: PresenceUser[] }) {
     )
   }
 
-  const count = tracks.length + demo.length
   const cols = gridColumns(count)
   const rows = Math.ceil(count / cols)
   return (
-    <GridFit cols={cols} rows={rows}>
+    <GridFit cols={cols} rows={rows} overlay={layoutToggle}>
       {tracks.map((t) => (
         <ParticipantTile key={keyOf(t)} trackRef={t} size={count > 9 ? 'sm' : 'md'} onToggleFocus={() => toggle(t)} />
       ))}
@@ -71,7 +118,7 @@ export function VoiceStage({ demo = [] }: { demo?: PresenceUser[] }) {
 }
 
 /** Grilla que calcula el tamaño de las tarjetas 16:9 para que entren sin scroll. */
-function GridFit({ cols, rows, children }: { cols: number; rows: number; children: React.ReactNode }) {
+function GridFit({ cols, rows, overlay, children }: { cols: number; rows: number; overlay?: React.ReactNode; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const [tileW, setTileW] = useState(0)
 
@@ -94,6 +141,7 @@ function GridFit({ cols, rows, children }: { cols: number; rows: number; childre
   return (
     <div ref={ref} className="stage-grid" style={{ gridTemplateColumns: `repeat(${cols}, ${tileW}px)` }}>
       {children}
+      {overlay}
     </div>
   )
 }

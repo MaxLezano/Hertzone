@@ -20,7 +20,7 @@ export const ICONS: Record<string, LucideIcon> = {
 }
 
 export const COLORS: Record<ChannelColor, { name: string; hex: string }> = {
-  amber: { name: 'Ámbar', hex: '#FF9A3C' },
+  amber: { name: 'Ámbar', hex: '#FFB547' },
   teal: { name: 'Turquesa', hex: '#2EC4B6' },
   violet: { name: 'Violeta', hex: '#9B7BFF' },
   rose: { name: 'Rosa', hex: '#FF5E7E' },
@@ -55,7 +55,7 @@ export const VOICE_MODES: Record<VoiceMode, string> = {
 
 export const VOICE_MODE_HINTS: Record<VoiceMode, string> = {
   abierto: 'Todos pueden hablar libremente.',
-  ptt: 'Para hablar hay que mantener pulsada la tecla V o el botón "Hablar".',
+  ptt: 'Para hablar hay que mantener apretada la tecla elegida en Ajustes > Atajos (V si no la cambiaste) o el botón de la barra inferior.',
   escucha: 'Hablan dueño, admins y moderadores; el resto escucha.',
   silencio: 'Nadie habla y no se escucha nada. Ideal para quedar AFK.'
 }

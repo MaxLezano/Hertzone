@@ -27,6 +27,10 @@ type Props = {
   /** Hasta dónde había leído al abrir el canal (para la línea de mensajes nuevos). */
   unreadSince?: string | null
   onBack: () => void
+  /** Texto del botón de volver (en el panel de la llamada, "Cerrar chat"). */
+  backLabel?: string
+  /** Versión angosta para el panel lateral de la llamada. */
+  compact?: boolean
 }
 
 type Draft = { id: string; file: File; preview: string | null; progress: number }
@@ -245,7 +249,7 @@ function EditBox({ initial, saving, onSave, onCancel }: { initial: string; savin
 
 // ─── Vista ───────────────────────────────────────────────────────────────────
 
-export function TextChannelView({ channel, me, members, canModerate, unreadSince = null, onBack }: Props) {
+export function TextChannelView({ channel, me, members, canModerate, unreadSince = null, onBack, backLabel = 'Canales', compact = false }: Props) {
   const { toast, confirm } = useFeedback()
   const { messages, error, hasMore, loadingOlder, loadOlder, upsertLocal, removeLocal, toggleReaction, findQuoted } = useMessages(channel.id, me.userId)
   const [text, setText] = useState('')
@@ -527,7 +531,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
 
   return (
     <section
-      className={`text-view ${dragOver ? 'drag-over' : ''}`}
+      className={`text-view ${compact ? 'compact' : ''} ${dragOver ? 'drag-over' : ''}`}
       style={{ ['--ch-color' as string]: color }}
       aria-label={`Canal de texto ${channel.name}`}
       onDragEnter={(e) => e.dataTransfer.types.includes('Files') && (e.preventDefault(), setDragOver(true))}
@@ -537,7 +541,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
     >
       <header className="text-head">
         <button className="btn ghost sm" onClick={onBack}>
-          <ArrowLeft size={14} /> Canales
+          <ArrowLeft size={14} /> {backLabel}
         </button>
         <span className="text-head-icon"><Icon size={16} /></span>
         <div className="grow" style={{ minWidth: 0 }}>
@@ -590,7 +594,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
               return (
                 <Fragment key={m.id}>
                   {day && <div className="msg-day"><span>{day}</span></div>}
-                  {fresh && <div className="msg-new" role="separator"><span>Nuevos</span></div>}
+                  {fresh && <div className="msg-new" role="separator" aria-label="Mensajes nuevos"><span className="msg-new-tag"><i aria-hidden="true" />Nuevos</span></div>}
                   <article
                     data-msg={m.id}
                     className={`msg ${head ? 'head' : ''} ${m.reply_to ? 'reply' : ''} ${mentioned ? 'mentioned' : ''} ${m.pending ? 'pending' : ''} ${deleting[m.id] === 'busy' ? 'deleting' : ''} ${deleting[m.id] === 'leaving' ? 'leaving' : ''} ${isEditing ? 'editing' : ''} ${replyingHere ? 'replying' : ''} ${flash === m.id ? 'flash' : ''}`}

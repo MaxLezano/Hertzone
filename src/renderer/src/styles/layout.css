@@ -215,4 +215,17 @@
 .ch-card.text.has-unread .ch-head .unread-badge { background: var(--accent); color: var(--accent-ink); }
 .station-item > .ellipsis { flex: 1; min-width: 0; }
 
-.update-btn { border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--accent); }
+.update-btn { border-color: color-mix(in srgb, var(--accent) 55%, transparent); color: var(--accent-text); }
+
+/* Aviso de conexión: flota bajo la barra superior, no mueve nada */
+.conn-banner {
+  position: fixed; top: calc(var(--bar-h) + 0.5rem); left: 50%; translate: -50% 0; z-index: 400;
+  display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.85rem; border-radius: 999px;
+  font-size: 0.8125rem; font-weight: 650; color: var(--text); background: var(--bg-3);
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent); box-shadow: var(--shadow);
+  animation: enter 240ms var(--ease);
+}
+.conn-banner.offline svg { color: var(--warning); }
+.conn-banner.back { border-color: color-mix(in srgb, var(--success) 45%, transparent); }
+.conn-banner.back svg { color: var(--success); }
+.conn-banner .spinner { width: 0.85rem; height: 0.85rem; color: var(--warning); }

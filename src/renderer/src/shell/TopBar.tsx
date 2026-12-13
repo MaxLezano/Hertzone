@@ -13,6 +13,7 @@ type Props = {
   email: string
   onAir: boolean
   switcher: ReactNode
+  mentions: ReactNode
   pendingInvites: number
   onInvitations: () => void
   onSettings: () => void
@@ -31,6 +32,7 @@ export function TopBar(p: Props) {
       {p.switcher}
       <div className="topbar-actions">
         <UpdateButton inCall={p.onAir} />
+        {p.mentions}
         <button className="btn ghost" onClick={p.onInvitations}>
           <Inbox size={16} /> Invitaciones
           {p.pendingInvites > 0 && <span className="count-badge">{p.pendingInvites}</span>}

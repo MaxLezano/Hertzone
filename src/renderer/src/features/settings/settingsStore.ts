@@ -19,10 +19,14 @@ export type Settings = {
   screenQuality: ScreenQuality
   shareSystemAudio: boolean
   globalShortcuts: boolean
+  /** Tecla virtual de Windows para pulsar para hablar (V por defecto). */
+  pttKey: number
+  /** Ya hizo la prueba de micrófono y salida antes de su primera llamada. */
+  audioChecked: boolean
 }
 
 export const ACCENTS = [
-  { id: 'senal', name: 'Señal', color: '#FF9A3C', ink: '#1A0E03' },
+  { id: 'senal', name: 'Brasa', color: '#FF8A2A', ink: '#1A0D02' },
   { id: 'marea', name: 'Marea', color: '#2EC4B6', ink: '#04201D' },
   { id: 'lima', name: 'Lima', color: '#A3E635', ink: '#142004' },
   { id: 'coral', name: 'Coral', color: '#FF5E7E', ink: '#25060D' },
@@ -31,10 +35,10 @@ export const ACCENTS = [
 ] as const
 
 export const THEMES: { id: ThemeId; name: string; preview: [string, string, string] }[] = [
-  { id: 'medianoche', name: 'Medianoche', preview: ['#0B1017', '#141B25', '#1E2733'] },
+  { id: 'medianoche', name: 'Brasa', preview: ['#0C0B0A', '#1A1817', '#2C2926'] },
   { id: 'carbon', name: 'Carbón', preview: ['#0C0C0D', '#161617', '#222224'] },
   { id: 'aurora', name: 'Aurora', preview: ['#0E0B1A', '#181329', '#241D3A'] },
-  { id: 'papel', name: 'Papel', preview: ['#EEF0F3', '#FFFFFF', '#E3E7EC'] }
+  { id: 'papel', name: 'Papel', preview: ['#EFEAE3', '#FFFDFA', '#E4DDD3'] }
 ]
 
 const DEFAULTS: Settings = {
@@ -52,7 +56,9 @@ const DEFAULTS: Settings = {
   soundVolume: 0.6,
   screenQuality: 'nitido',
   shareSystemAudio: true,
-  globalShortcuts: true
+  globalShortcuts: true,
+  pttKey: 0x56,
+  audioChecked: false
 }
 
 const KEY = 'hertzone.settings.v1'
@@ -61,7 +67,7 @@ function load(): Settings {
   try {
     const saved = { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>) }
     // Acento anterior a la paleta actual.
-    if (saved.accent === '#FF8A3D') saved.accent = ACCENTS[0].color
+    if (saved.accent === '#FF8A3D' || saved.accent === '#FF9A3C') saved.accent = ACCENTS[0].color
     return saved
   } catch {
     return DEFAULTS
