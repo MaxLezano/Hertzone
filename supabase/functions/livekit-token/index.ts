@@ -61,15 +61,10 @@ Deno.serve(async (req) => {
     .eq('id', user.id)
     .maybeSingle()
 
+  // En canales de escucha y escenario hablan el dueño y los roles con "hablar en escenario".
   const ownerId = (channel.servers as { owner_id?: string } | null)?.owner_id
-  const { data: membership } = await supabase
-    .from('server_members')
-    .select('role')
-    .eq('server_id', channel.server_id)
-    .eq('user_id', user.id)
-    .maybeSingle()
-  // Dueño, admins y moderadores pueden hablar en canales de escucha y escenario.
-  const isOwner = ownerId === user.id || ['owner', 'admin', 'mod'].includes(membership?.role ?? '')
+  const { data: canSpeak } = await supabase.rpc('has_perm', { p_server_id: channel.server_id, p_perm: 'stage_speak' })
+  const isOwner = ownerId === user.id || canSpeak === true
   // Silencio total: nadie publica ni recibe audio (canal AFK).
   const silent = channel.voice_mode === 'silencio'
   const listenOnly = silent || ((channel.voice_mode === 'escucha' || channel.kind === 'escenario') && !isOwner)

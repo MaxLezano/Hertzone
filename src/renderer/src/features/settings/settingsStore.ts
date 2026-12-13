@@ -25,6 +25,8 @@ export type Settings = {
   listenMuted: boolean
   /** Música apagada para mí (no la escucho ni veo el reproductor). */
   listenHidden: boolean
+  /** Reproductor minimizado: sólo queda la fila con el volumen. */
+  listenMinimized: boolean
   screenQuality: ScreenQuality
   shareSystemAudio: boolean
   globalShortcuts: boolean
@@ -68,6 +70,7 @@ const DEFAULTS: Settings = {
   musicVolume: 100,
   listenMuted: false,
   listenHidden: false,
+  listenMinimized: false,
   screenQuality: 'nitido',
   shareSystemAudio: true,
   globalShortcuts: true,

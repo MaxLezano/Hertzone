@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, CornerUpLeft, Download, FileText, Paperclip, Pencil, Reply, Send, Trash2, X } from 'lucide-react'
+import { ArrowLeft, CornerUpLeft, Maximize2, Download, FileText, Paperclip, Pencil, Reply, Send, Trash2, X } from 'lucide-react'
 import { LinkEmbed, Lightbox, YouTubeEmbed, findEmbeds, type Zoom } from './Embeds'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -8,8 +8,8 @@ import { errorMessage } from '@/shared/errors'
 import { ICONS, COLORS } from '@/features/channels/channelMeta'
 import type { Channel } from '@/features/channels/useChannels'
 import type { Member } from '@/features/servers/serverApi'
-import { ROLE_LABEL } from '@/features/servers/roles'
-import type { Role } from '@/features/servers/serverApi'
+import type { Access, StationRole } from '@/features/servers/roles'
+import { RoleChip } from '@/features/servers/RolesSection'
 import type { Me } from '@/features/presence/usePresence'
 import { isDemoId } from '@/features/dev/demo'
 import { useMessages } from './useMessages'
@@ -32,6 +32,10 @@ type Props = {
   backLabel?: string
   /** Versión angosta para el panel lateral de la llamada. */
   compact?: boolean
+  /** Abre este mismo chat a pantalla completa (desde el panel de la llamada). */
+  onExpand?: () => void
+  /** Roles de la estación, para la etiqueta junto a cada nombre. */
+  access?: Access
 }
 
 type Draft = { id: string; file: File; preview: string | null; progress: number }
@@ -270,7 +274,9 @@ type RowProps = {
   fresh: boolean
   name: string
   avatar: string | null
-  role: Role | undefined
+  /** Rol para la etiqueta junto al nombre (el de por defecto no se muestra). */
+  role: StationRole | null
+  owner: boolean
   meId: string
   mine: boolean
   mentioned: boolean
@@ -340,7 +346,7 @@ const MessageRow = memo(function MessageRow(p: RowProps) {
           {p.head && (
             <div className="msg-meta">
               <span className="strong">{p.name}</span>
-              {p.role && p.role !== 'member' && <span className={`chip role-${p.role}`}>{ROLE_LABEL[p.role]}</span>}
+              {(p.owner || (p.role && !p.role.is_default)) && <RoleChip role={p.role} owner={p.owner} />}
               <time className="faint tiny">{time.format(new Date(m.created_at))}</time>
             </div>
           )}
@@ -408,7 +414,7 @@ const MessageRow = memo(function MessageRow(p: RowProps) {
   )
 })
 
-export function TextChannelView({ channel, me, members, canModerate, unreadSince = null, onBack, backLabel = 'Canales', compact = false }: Props) {
+export function TextChannelView({ channel, me, members, canModerate, unreadSince = null, onBack, backLabel = 'Canales', compact = false, onExpand, access }: Props) {
   const { toast, confirm } = useFeedback()
   const { messages, error, hasMore, loadingOlder, loadOlder, upsertLocal, removeLocal, toggleReaction, findQuoted } = useMessages(channel.id, me.userId)
   const [text, setText] = useState('')
@@ -449,10 +455,12 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
     const map = new Map((members ?? []).map((m) => [m.user_id, m]))
     return (id: string) => {
       const m = map.get(id)
-      if (id === me.userId) return { name: me.name, avatar: me.avatarUrl, role: m?.role }
-      return { name: m?.display_name ?? 'Ex miembro', avatar: m?.avatar_url ?? null, role: m?.role }
+      const role = access?.roleOf(id) ?? null
+      const owner = access?.isOwner(id) ?? false
+      if (id === me.userId) return { name: me.name, avatar: me.avatarUrl, role, owner }
+      return { name: m?.display_name ?? 'Ex miembro', avatar: m?.avatar_url ?? null, role, owner }
     }
-  }, [members, me])
+  }, [members, me, access])
 
   const nameOf = useCallback((id: string) => people(id).name, [people])
   const avatarOf = useCallback((id: string) => people(id).avatar, [people])
@@ -746,6 +754,11 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
           <h1 className="ellipsis">{channel.name}</h1>
           {channel.description && <p className="faint tiny ellipsis">{channel.description}</p>}
         </div>
+        {onExpand && (
+          <button className="btn ghost sm" onClick={onExpand} data-tip="Ver el chat a pantalla completa">
+            <Maximize2 size={14} /> Ampliar
+          </button>
+        )}
       </header>
 
       <div className="msg-list" ref={list} onScroll={onScroll}>
@@ -800,6 +813,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
                   name={who.name}
                   avatar={who.avatar}
                   role={who.role}
+                  owner={who.owner}
                   meId={me.userId}
                   mine={mine}
                   mentioned={!mine && (m.mention_all || (m.mentions ?? []).includes(me.userId))}

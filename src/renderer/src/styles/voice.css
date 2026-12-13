@@ -113,17 +113,13 @@
 .listen-dock { flex-shrink: 0; display: flex; flex-direction: column; gap: 0.5rem; max-height: 75%; overflow-y: auto; padding: 0.75rem; border-top: 1px solid var(--line); background: var(--bg-1); }
 .listen-dock.active { background: var(--bg-2); }
 .listen-head { display: flex; align-items: center; gap: 0.4rem; min-height: 1.625rem; }
-/* 200 px de alto: el mínimo visible que pide YouTube (en la columna el video queda con franjas). */
-.listen-video { position: relative; height: 200px; border-radius: var(--r-sm); overflow: hidden; background: #000; }
-.listen-video.collapsed { height: 0; }
-.listen-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.listen-video-wait { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.5); }
+/* Sólo audio: el reproductor tiene tamaño real y está dentro de la ventana (si no, Chromium lo frena y no suena), pero es transparente y no recibe clics. */
+.listen-video { position: fixed; right: 0; bottom: 0; width: 200px; height: 200px; opacity: 0; pointer-events: none; }
+.listen-video iframe { width: 100%; height: 100%; border: 0; }
+.listen-wait { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
 .listen-now { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
 .listen-now a { color: var(--text); text-decoration: none; }
 .listen-now a:hover { text-decoration: underline; }
-.listen-progress { display: flex; align-items: center; gap: 0.5rem; }
-.listen-progress input { flex: 1; min-width: 0; }
-.listen-progress .mono { flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .listen-transport { display: flex; justify-content: center; align-items: center; gap: 0.75rem; padding: 0.15rem 0; }
 .listen-transport .icon-btn { display: grid; place-items: center; padding: 0; width: 2.125rem; height: 2.125rem; border-radius: 50%; color: var(--text-2); }
 .listen-transport .icon-btn:hover:not(:disabled) { background: var(--bg-3); color: var(--text); }
@@ -137,6 +133,7 @@
 .listen-volume { display: flex; align-items: center; gap: 0.4rem; }
 .listen-volume input { flex: 1; min-width: 0; }
 .listen-volume .icon-btn { flex-shrink: 0; }
+.listen-dock.minimized { padding-block: 0.4rem; }
 .listen-add { display: flex; flex-direction: column; gap: 0.3rem; }
 .listen-add .input { flex: 1; min-width: 0; }
 .listen-queue { display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }

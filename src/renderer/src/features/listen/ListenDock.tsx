@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, EyeOff, ListMusic, Pause, Play, Plus, Power, SkipBack, SkipForward, Square, Volume2, VolumeX, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, Eye, EyeOff, ListMusic, Pause, Play, Plus, Power, SkipBack, SkipForward, Square, Volume2, VolumeX, X } from 'lucide-react'
 import { useFeedback } from '@/shared/ui/feedback'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { errorMessage } from '@/shared/errors'
 import { settingsStore, useSettings } from '@/features/settings/settingsStore'
 import { useListen } from './useListen'
-import { formatTime, listenApi, youtubeId, youtubeTitle, type ListenAction } from './listenApi'
+import { listenApi, youtubeId, youtubeTitle, type ListenAction } from './listenApi'
 import { PlayerState, YouTubeBridge, embedUrl, type PlayerInfo } from './youtubePlayer'
 
 const PLAYER_ERRORS: Record<number, string> = {
@@ -31,7 +31,6 @@ export function ListenDock({ channelId }: { channelId: string }) {
   const [linkError, setLinkError] = useState<string | null>(null)
   const [queueOpen, setQueueOpen] = useState(false)
   const [info, setInfo] = useState<PlayerInfo | null>(null)
-  const [seekDrag, setSeekDrag] = useState<number | null>(null)
   const [, tick] = useState(0)
 
   const frameRef = useRef<HTMLIFrameElement>(null)
@@ -167,15 +166,7 @@ export function ListenDock({ channelId }: { channelId: string }) {
   }
 
   const sameVideo = !!current && loadedVideo.current === current.video_id && ready
-  const now = seekDrag ?? (sameVideo && info ? info.time : position())
-  const duration = sameVideo && info ? info.duration : 0
   const playerError = sameVideo && info?.error != null ? (PLAYER_ERRORS[info.error] ?? 'No se pudo reproducir este video.') : null
-  const commitSeek = () => {
-    if (seekDrag === null) return
-    const v = seekDrag
-    setSeekDrag(null)
-    void run('seek', 'seek', { value: v })
-  }
 
   const addForm = (
     <form className="listen-add" onSubmit={(e) => (e.preventDefault(), void add())}>
@@ -196,34 +187,78 @@ export function ListenDock({ channelId }: { channelId: string }) {
     </form>
   )
 
-  return (
-    <section className={`listen-dock ${current ? 'active' : ''}`} aria-label="Escuchar juntos">
-      <div className="listen-head">
-        <ListMusic size={14} className={state?.playing ? 'on-air' : 'faint'} />
-        <span className="label grow">Música</span>
-        <button className="btn ghost xs" onClick={() => settingsStore.set({ listenHidden: true })} data-tip="Deja de sonar sólo para vos">
-          <EyeOff size={13} /> Ocultar
-        </button>
-      </div>
+  const minimized = settings.listenMinimized
 
-      {/* Mientras está a la vista, el iframe no se desmonta: así la música no se corta al cambiar de vista.
-          Sin nada sonando se colapsa (no hay video que mostrar). */}
-      <div className={`listen-video ${current ? '' : 'collapsed'}`}>
+  const volume = (
+    <div className={`listen-volume ${minimized ? 'grow' : ''}`}>
+      <button
+        className="icon-btn"
+        onClick={() => settingsStore.set({ listenMuted: !settings.listenMuted })}
+        aria-pressed={settings.listenMuted}
+        aria-label={settings.listenMuted ? 'Volver a escuchar' : 'Silenciar para vos'}
+        data-tip={settings.listenMuted ? 'Volver a escuchar' : 'Silenciar para vos'}
+      >
+        {settings.listenMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={1}
+        value={settings.musicVolume}
+        disabled={settings.listenMuted}
+        aria-label="Volumen de la música para vos"
+        onChange={(e) => settingsStore.set({ musicVolume: Number(e.target.value) })}
+      />
+      <span className="mono tiny faint listen-volume-n">{settings.listenMuted ? '--' : settings.musicVolume}</span>
+    </div>
+  )
+
+  const close = (
+    <button className="icon-btn sm" onClick={() => settingsStore.set({ listenHidden: true })} aria-label="Cerrar la música para vos" data-tip="Deja de sonar sólo para vos">
+      <X size={14} />
+    </button>
+  )
+
+  return (
+    <section className={`listen-dock ${current ? 'active' : ''} ${minimized ? 'minimized' : ''}`} aria-label="Escuchar juntos">
+      {minimized ? (
+        <div className="listen-head">
+          <ListMusic size={14} className={state?.playing ? 'on-air' : 'faint'} aria-label="Música" />
+          {volume}
+          <button className="icon-btn sm" onClick={() => settingsStore.set({ listenMinimized: false })} aria-label="Mostrar el reproductor" data-tip={current ? `Mostrar el reproductor: ${current.title}` : 'Mostrar el reproductor'}>
+            <Eye size={14} />
+          </button>
+          {close}
+        </div>
+      ) : (
+        <div className="listen-head">
+          <ListMusic size={14} className={state?.playing ? 'on-air' : 'faint'} />
+          <span className="label grow">Música</span>
+          <button className="btn ghost xs" onClick={() => settingsStore.set({ listenMinimized: true })} data-tip="Achica el reproductor; la música sigue sonando">
+            <EyeOff size={13} /> Ocultar
+          </button>
+          {close}
+        </div>
+      )}
+
+      {/* Sólo audio: el iframe sigue montado y con tamaño real (así no deja de sonar), pero invisible.
+          No se desmonta al cambiar de vista para que la música no se corte. */}
+      <div className="listen-video" aria-hidden="true">
         {src && (
           <iframe
             ref={frameRef}
             src={src}
-            title={current?.title ?? 'Reproductor de YouTube'}
+            title="Reproductor de YouTube"
             allow="autoplay; encrypted-media"
             referrerPolicy="strict-origin-when-cross-origin"
             onLoad={() => bridge.current?.connect()}
-            tabIndex={current ? 0 : -1}
+            tabIndex={-1}
           />
         )}
-        {current && !ready && <div className="listen-video-wait"><span className="spinner" /></div>}
       </div>
 
-      {!loaded ? (
+      {minimized ? null : !loaded ? (
         <div className="stack" style={{ gap: 8 }}>
           <Skeleton h={12} w="70%" />
           <Skeleton h={28} r={8} />
@@ -244,30 +279,9 @@ export function ListenDock({ channelId }: { channelId: string }) {
             <a className="strong small ellipsis" href={`https://www.youtube.com/watch?v=${current.video_id}`} target="_blank" rel="noreferrer noopener" title={current.title}>
               {current.title}
             </a>
-            <span className="faint tiny ellipsis">{current.added_by_name ? `Lo puso ${current.added_by_name}` : 'En la cola del canal'}</span>
+            <span className="faint tiny ellipsis">{!ready && <span className="spinner listen-wait" aria-label="Cargando" />}{current.added_by_name ? `Lo puso ${current.added_by_name}` : 'En la cola del canal'}</span>
           </div>
-          {playerError ? (
-            <p className="error-text tiny">{playerError} Pasando al siguiente…</p>
-          ) : (
-            <div className="listen-progress">
-              <input
-                type="range"
-                min={0}
-                max={Math.max(1, duration)}
-                step={1}
-                value={duration ? Math.min(now, duration) : 0}
-                disabled={!duration || !!busy}
-                aria-label="Posición del video"
-                onChange={(e) => setSeekDrag(Number(e.target.value))}
-                onPointerUp={commitSeek}
-                onKeyUp={commitSeek}
-                onBlur={commitSeek}
-              />
-              <span className="mono tiny faint">
-                {formatTime(now)} / {duration ? formatTime(duration) : '--:--'}
-              </span>
-            </div>
-          )}
+          {playerError && <p className="error-text tiny">{playerError} Pasando al siguiente…</p>}
           <div className="listen-transport" role="group" aria-label="Controles de la música">
             <button className="icon-btn" disabled={!!busy} onClick={() => void run('restart', 'seek', { value: 0 })} aria-label="Anterior (volver al principio)" data-tip="Volver al principio">
               {busy === 'restart' ? <span className="spinner" /> : <SkipBack size={16} fill="currentColor" />}
@@ -288,28 +302,7 @@ export function ListenDock({ channelId }: { channelId: string }) {
               {busy === 'stop' ? <span className="spinner" /> : <Square size={13} fill="currentColor" />}
             </button>
           </div>
-          <div className="listen-volume">
-            <button
-              className="icon-btn"
-              onClick={() => settingsStore.set({ listenMuted: !settings.listenMuted })}
-              aria-pressed={settings.listenMuted}
-              aria-label={settings.listenMuted ? 'Volver a escuchar' : 'Silenciar para vos'}
-              data-tip={settings.listenMuted ? 'Volver a escuchar' : 'Silenciar para vos'}
-            >
-              {settings.listenMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
-            </button>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={1}
-              value={settings.musicVolume}
-              disabled={settings.listenMuted}
-              aria-label="Volumen de la música para vos"
-              onChange={(e) => settingsStore.set({ musicVolume: Number(e.target.value) })}
-            />
-            <span className="mono tiny faint listen-volume-n">{settings.listenMuted ? '--' : settings.musicVolume}</span>
-          </div>
+          {volume}
           <div className="listen-foot">
             <button className="btn ghost sm" onClick={() => setQueueOpen((v) => !v)} aria-expanded={queueOpen}>
               <ListMusic size={14} /> Cola · {upcoming.length} {queueOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}

@@ -87,7 +87,7 @@ function VolumeControl({ participant }: { participant: RemoteParticipant }) {
         createPortal(
           <div ref={popRef} className="volume-pop" style={pos} onDoubleClick={(e) => e.stopPropagation()} role="dialog" aria-label={`Volumen de ${participant.name || participant.identity}`}>
             <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-              <span className="label">Volumen para vos</span>
+              <span className="label">Volumen</span>
               <span className="small mono">{Math.round(volume * 100)}%</span>
             </div>
             <input type="range" min={0} max={1} step={0.01} value={volume} autoFocus aria-label="Volumen" onChange={(e) => change(Number(e.target.value))} />

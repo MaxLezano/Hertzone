@@ -1,17 +1,20 @@
 import { useState } from 'react'
-import { AudioLines, ListOrdered, Send, SlidersHorizontal, Users, X, type LucideIcon } from 'lucide-react'
+import { AudioLines, ListOrdered, Send, ShieldCheck, SlidersHorizontal, Users, X, type LucideIcon } from 'lucide-react'
 import { useLayer, trapFocus } from '@/shared/ui/Modal'
 import { StationMark } from '@/shared/ui/Avatar'
 import type { Channel } from '@/features/channels/useChannels'
 import { SoundboardSection } from '@/features/soundboard/Soundboard'
 import { stationIconUrl, type Server } from './serverApi'
 import { ChannelsSection, GeneralSection, InviteSection, MembersSection } from './stationSections'
+import { RolesSection } from './RolesSection'
+import type { Access, StationRole } from './roles'
 
-export type StationTab = 'invite' | 'members' | 'channels' | 'soundboard' | 'general'
+export type StationTab = 'invite' | 'members' | 'roles' | 'channels' | 'soundboard' | 'general'
 
 const TABS: { id: StationTab; label: string; icon: LucideIcon }[] = [
   { id: 'invite', label: 'Invitar', icon: Send },
   { id: 'members', label: 'Miembros', icon: Users },
+  { id: 'roles', label: 'Roles', icon: ShieldCheck },
   { id: 'channels', label: 'Canales', icon: ListOrdered },
   { id: 'soundboard', label: 'Botonera', icon: AudioLines },
   { id: 'general', label: 'General', icon: SlidersHorizontal }
@@ -20,8 +23,10 @@ const TABS: { id: StationTab; label: string; icon: LucideIcon }[] = [
 type Props = {
   server: Server
   myId: string
-  /** Rango en la estación: 3 dueño, 2 admin, 1 moderador, 0 miembro. */
-  myRank: number
+  access: Access
+  roles: StationRole[] | null
+  rolesError: unknown
+  onRetryRoles: () => void
   channels: Channel[]
   initialTab?: StationTab
   onEditChannel: (c: Channel | null) => void
@@ -36,9 +41,7 @@ type Props = {
 export function StationSettingsDialog(p: Props) {
   useLayer(p.onClose)
   const [tab, setTab] = useState<StationTab>(p.initialTab ?? 'invite')
-  const isOwner = p.server.owner_id === p.myId
-  const rank = isOwner ? 3 : p.myRank
-  const isAdmin = rank >= 2
+  const can = p.access.me.can
   const title = TABS.find((t) => t.id === tab)?.label ?? ''
 
   return (
@@ -64,14 +67,15 @@ export function StationSettingsDialog(p: Props) {
             </button>
           </div>
           <section className="settings-content" key={tab}>
-            {tab === 'invite' && <InviteSection server={p.server} isOwner={isAdmin} />}
-            {tab === 'members' && <MembersSection server={p.server} myId={p.myId} myRank={rank} />}
+            {tab === 'invite' && <InviteSection server={p.server} isOwner={can('invite')} />}
+            {tab === 'members' && <MembersSection server={p.server} myId={p.myId} access={p.access} />}
+            {tab === 'roles' && <RolesSection serverId={p.server.id} access={p.access} roles={p.roles} error={p.rolesError} onRetry={p.onRetryRoles} />}
             {tab === 'channels' && (
-              <ChannelsSection channels={p.channels} isOwner={isAdmin} onEdit={p.onEditChannel} onDelete={p.onDeleteChannel} onReorder={p.onReorderChannels} />
+              <ChannelsSection channels={p.channels} isOwner={can('manage_channels')} onEdit={p.onEditChannel} onDelete={p.onDeleteChannel} onReorder={p.onReorderChannels} />
             )}
-            {tab === 'soundboard' && <SoundboardSection server={p.server} myId={p.myId} myRank={rank} />}
+            {tab === 'soundboard' && <SoundboardSection server={p.server} myId={p.myId} canManage={can('manage_sounds')} />}
             {tab === 'general' && (
-              <GeneralSection server={p.server} isOwner={isOwner} onLeave={p.onLeaveStation} onDeleted={p.onClose} onChanged={p.onStationChanged} />
+              <GeneralSection server={p.server} isOwner={p.access.me.isOwner} canEdit={can('manage_station')} canInvite={can('invite')} onLeave={p.onLeaveStation} onDeleted={p.onClose} onChanged={p.onStationChanged} />
             )}
           </section>
         </div>

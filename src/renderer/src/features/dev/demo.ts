@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { PresenceUser } from '@/features/presence/usePresence'
-import type { Member, Role } from '@/features/servers/serverApi'
+import type { Member } from '@/features/servers/serverApi'
+import type { StationRole } from '@/features/servers/roles'
 
 /**
  * Participantes de prueba (sólo en desarrollo): gente simulada para ver cómo se ve la app
@@ -22,7 +23,8 @@ type State = {
   withMe: boolean
   /** Cambios hechos a mano: a qué canal se movió cada uno, roles, expulsados. */
   moved: Record<string, string | null>
-  roles: Record<string, Role>
+  /** Id del rol de cada uno (null = el de por defecto). */
+  roles: Record<string, string | null>
   removed: string[]
 }
 
@@ -51,17 +53,21 @@ export const demoStore = {
   setCount: (count: number) => set({ count: Math.max(0, Math.min(DEMO_MAX, count)) }),
   setWithMe: (withMe: boolean) => set({ withMe, moved: {} }),
   move: (id: string, channelId: string | null) => set({ moved: { ...state.moved, [id]: channelId } }),
-  setRole: (id: string, role: Role) => set({ roles: { ...state.roles, [id]: role } }),
+  setRole: (id: string, roleId: string | null) => set({ roles: { ...state.roles, [id]: roleId } }),
   remove: (id: string) => set({ removed: [...state.removed, id] }),
   reset: () => set({ moved: {}, roles: {}, removed: [] })
 }
 
 export const useDemo = () => useSyncExternalStore(demoStore.subscribe, demoStore.get)
 
-const DEFAULT_ROLE = (i: number): Role => (i === 0 ? 'admin' : i === 1 ? 'mod' : 'member')
+/** Los dos primeros arrancan con los dos roles más altos de la estación; el resto, con el de por defecto. */
+const defaultRole = (i: number, roles: StationRole[]) => {
+  const extra = roles.filter((r) => !r.is_default).sort((a, b) => b.position - a.position)
+  return extra[i]?.id ?? null
+}
 
 /** Gente de prueba repartida entre los canales de voz (uno de cada cuatro queda sin canal). */
-export function demoPeople(s: State, voiceIds: string[], myChannelId: string | null) {
+export function demoPeople(s: State, voiceIds: string[], myChannelId: string | null, roles: StationRole[] = []) {
   const online: PresenceUser[] = []
   const members: Member[] = []
   if (!DEMO_ENABLED) return { online, members }
@@ -74,7 +80,10 @@ export function demoPeople(s: State, voiceIds: string[], myChannelId: string | n
     else channelId = voiceIds.length && i % 4 !== 3 ? voiceIds[i % voiceIds.length] : null
     if (channelId && !voiceIds.includes(channelId)) channelId = null
     online.push({ userId, name: NAMES[i], avatarUrl: null, channelId })
-    members.push({ user_id: userId, role: s.roles[userId] ?? DEFAULT_ROLE(i), display_name: NAMES[i], avatar_url: null })
+    const stored = s.roles[userId]
+    // Un rol guardado que ya no existe (o de la versión vieja, como 'admin') vuelve al de arranque.
+    const roleId = stored === null || (stored && roles.some((r) => r.id === stored)) ? stored : defaultRole(i < 2 ? i : 99, roles)
+    members.push({ user_id: userId, role: 'member', role_id: roleId, display_name: NAMES[i], avatar_url: null })
   }
   return { online, members }
 }

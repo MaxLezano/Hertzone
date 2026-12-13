@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Copy, Crown, Globe, ImagePlus, Check, UserPlus, Lock, LogOut, Pencil, Plus, RefreshCw, Send, ShieldBan, Trash2, UserMinus } from 'lucide-react'
+import { ArrowDown, ArrowUp, Copy, Globe, ImagePlus, Check, UserPlus, Lock, LogOut, Pencil, Plus, RefreshCw, Send, ShieldBan, Trash2, UserMinus } from 'lucide-react'
 import { Switch } from '@/shared/ui/Switch'
 import { Avatar, StationMark } from '@/shared/ui/Avatar'
 import { Skeleton } from '@/shared/ui/Skeleton'
@@ -7,8 +7,9 @@ import { useFeedback } from '@/shared/ui/feedback'
 import { errorMessage } from '@/shared/errors'
 import { COLORS, ICONS, KINDS, VOICE_MODES, channelNumber, kindOf } from '@/features/channels/channelMeta'
 import type { Channel } from '@/features/channels/useChannels'
-import { inviteLink, serverApi, stationIconUrl, type Ban, type FriendInviteState, type Member, type PendingInvite, type Role, type Server } from './serverApi'
-import { ROLE_LABEL, ROLE_RANK, assignableRoles, outranks } from './roles'
+import { inviteLink, serverApi, stationIconUrl, type Ban, type FriendInviteState, type Member, type PendingInvite, type Server } from './serverApi'
+import type { Access } from './roles'
+import { RoleChip } from './RolesSection'
 
 /** Ejecuta una acción marcando cuál está ocupada; muestra el error como aviso. */
 function useBusy() {
@@ -186,17 +187,17 @@ export function InviteSection({ server, isOwner }: { server: Server; isOwner: bo
 
 // ─── Miembros ────────────────────────────────────────────────────────────────
 
-export function MembersSection({ server, myId, myRank }: { server: Server; myId: string; myRank: number }) {
-  const isAdmin = myRank >= 2
+export function MembersSection({ server, myId, access }: { server: Server; myId: string; access: Access }) {
   const { toast, confirm } = useFeedback()
   const { busy, run } = useBusy()
   const [members, setMembers] = useState<Member[] | null>(null)
   const [bans, setBans] = useState<Ban[]>([])
+  const canBan = access.me.can('ban')
 
   const load = useCallback(() => {
     void serverApi.members(server.id).then(setMembers).catch((e) => (setMembers([]), toast(errorMessage(e), 'error')))
-    if (isAdmin) void serverApi.bans(server.id).then(setBans).catch(() => undefined)
-  }, [server.id, isAdmin, toast])
+    if (canBan) void serverApi.bans(server.id).then(setBans).catch(() => undefined)
+  }, [server.id, canBan, toast])
   useEffect(load, [load])
 
   const act = async (kind: 'kick' | 'ban', m: Member) => {
@@ -218,8 +219,15 @@ export function MembersSection({ server, myId, myRank }: { server: Server; myId:
     load()
   }
 
-  const changeRole = (m: Member, role: Exclude<Role, 'owner'>) =>
-    void run(`role:${m.user_id}`, () => serverApi.setRole(server.id, m.user_id, role), `${m.display_name} ahora es ${ROLE_LABEL[role]}`).then(load)
+  const changeRole = (m: Member, roleId: string) => {
+    const role = access.roles.find((r) => r.id === roleId)
+    if (!role) return
+    void run(
+      `role:${m.user_id}`,
+      () => serverApi.setRole(server.id, m.user_id, role.is_default ? null : role.id),
+      `${m.display_name} ahora es ${role.name}`
+    ).then(load)
+  }
 
   return (
     <>
@@ -235,34 +243,32 @@ export function MembersSection({ server, myId, myRank }: { server: Server; myId:
                 {m.display_name} {m.user_id === myId && <span className="faint small">(vos)</span>}
               </span>
               {(() => {
-                const canAct = m.user_id !== myId && outranks(myRank, ROLE_RANK[m.role])
-                const roles = assignableRoles(myRank)
+                const canAct = access.canActOn(m.user_id)
+                const role = access.roleOf(m.user_id)
                 return (
                   <div className="row" style={{ gap: 4 }}>
-                    {canAct && isAdmin ? (
+                    {canAct && access.me.can('manage_roles') && role ? (
                       <label className="role-select">
                         <span className="sr-only">Rol de {m.display_name}</span>
                         <select
                           className="input sm"
-                          value={m.role}
+                          value={role.id}
                           disabled={!!busy}
-                          onChange={(e) => changeRole(m, e.target.value as Exclude<Role, 'owner'>)}
+                          onChange={(e) => changeRole(m, e.target.value)}
                         >
-                          {roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                          {access.below.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                         </select>
                         {busy === `role:${m.user_id}` && <span className="spinner" />}
                       </label>
                     ) : (
-                      <span className={`chip role-${m.role}`}>
-                        {m.role === 'owner' && <Crown size={12} />} {ROLE_LABEL[m.role]}
-                      </span>
+                      <RoleChip role={role} owner={access.isOwner(m.user_id)} />
                     )}
-                    {canAct && (
+                    {canAct && access.me.can('kick') && (
                       <button className="btn ghost sm" disabled={!!busy} onClick={() => void act('kick', m)}>
                         <Spin on={busy === `kick:${m.user_id}`}><UserMinus size={14} /></Spin> Expulsar
                       </button>
                     )}
-                    {canAct && isAdmin && (
+                    {canAct && access.me.can('ban') && (
                       <button className="btn danger sm" disabled={!!busy} onClick={() => void act('ban', m)}>
                         <Spin on={busy === `ban:${m.user_id}`}><ShieldBan size={14} /></Spin> Vetar
                       </button>
@@ -274,7 +280,7 @@ export function MembersSection({ server, myId, myRank }: { server: Server; myId:
           ))
         )}
       </div>
-      {isAdmin && bans.length > 0 && (
+      {access.me.can('ban') && bans.length > 0 && (
         <div className="settings-card">
           <span className="label">Vetados</span>
           {bans.map((b) => (
@@ -362,23 +368,29 @@ export function ChannelsSection({ channels, isOwner, onEdit, onDelete, onReorder
           )
         })}
       </div>
-      {!isOwner && <p className="faint small">Sólo el dueño y los admins pueden editar los canales.</p>}
+      {!isOwner && <p className="faint small">Para editar los canales hace falta el permiso "Gestionar canales".</p>}
     </>
   )
 }
 
 // ─── General ─────────────────────────────────────────────────────────────────
 
-type GeneralProps = { server: Server; isOwner: boolean; onLeave: () => Promise<void>; onDeleted: () => void; onChanged: () => void }
+type GeneralProps = {
+  server: Server
+  isOwner: boolean
+  /** Puede cambiar nombre, imagen y si es pública (permiso "editar la estación"). */
+  canEdit: boolean
+  canInvite: boolean
+  onLeave: () => Promise<void>; onDeleted: () => void; onChanged: () => void }
 
-export function GeneralSection({ server, isOwner, onLeave, onDeleted, onChanged }: GeneralProps) {
+export function GeneralSection({ server, isOwner, canEdit, canInvite, onLeave, onDeleted, onChanged }: GeneralProps) {
   const { confirm } = useFeedback()
   const { busy, run } = useBusy()
   const [name, setName] = useState(server.name)
   useEffect(() => setName(server.name), [server.name])
+  const fileInput = useRef<HTMLInputElement>(null)
 
-  if (!isOwner) {
-    return (
+  const leaveCard = (
       <div className="settings-card danger-zone row">
         <div className="grow">
           <div className="strong">Salir de la estación</div>
@@ -388,8 +400,8 @@ export function GeneralSection({ server, isOwner, onLeave, onDeleted, onChanged 
           <Spin on={busy === 'leave'}><LogOut size={16} /></Spin> Salir
         </button>
       </div>
-    )
-  }
+  )
+  if (!canEdit && !isOwner) return leaveCard
 
   const remove = async () => {
     const yes = await confirm({
@@ -402,11 +414,11 @@ export function GeneralSection({ server, isOwner, onLeave, onDeleted, onChanged 
   }
 
   const save = (key: string, fn: () => Promise<unknown>, ok?: string) => void run(key, fn, ok).then((done) => done && onChanged())
-  const fileInput = useRef<HTMLInputElement>(null)
   const pickIcon = (file: File | undefined) => file && save('icon', () => serverApi.setIcon(server, file), 'Imagen actualizada')
 
   return (
     <>
+      {canEdit && (<>
       <div className="settings-card">
         <span className="label">Imagen de la estación</span>
         <div className="row" style={{ gap: 14, marginTop: 8 }}>
@@ -456,7 +468,7 @@ export function GeneralSection({ server, isOwner, onLeave, onDeleted, onChanged 
           {busy === 'public' && <span className="spinner" />}
           <Switch checked={server.is_public} disabled={busy === 'public'} onChange={(v) => save('public', () => serverApi.setPublic(server.id, v))} label="Estación pública" />
         </div>
-        {server.is_public && (
+        {server.is_public && canInvite && (
           <div className="setting-row">
             <div className="grow">
               <div>Regenerar link</div>
@@ -469,6 +481,9 @@ export function GeneralSection({ server, isOwner, onLeave, onDeleted, onChanged 
         )}
       </div>
 
+      </>)}
+
+      {!isOwner ? leaveCard : (
       <div className="settings-card danger-zone row">
         <div className="grow">
           <div className="strong">Borrar estación</div>
@@ -478,6 +493,7 @@ export function GeneralSection({ server, isOwner, onLeave, onDeleted, onChanged 
           <Spin on={busy === 'delete'}><Trash2 size={16} /></Spin> Borrar
         </button>
       </div>
+      )}
     </>
   )
 }

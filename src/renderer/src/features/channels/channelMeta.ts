@@ -10,7 +10,11 @@ export type ChannelType = 'voz' | 'texto'
 export type VoiceMode = 'abierto' | 'ptt' | 'escucha' | 'silencio'
 
 /** Reglas extra de un canal (se aplican en el servidor al dar el token de LiveKit). */
-export type ChannelRules = { join_muted: boolean; quiet: boolean; allow_camera: boolean; allow_screen: boolean; allow_music: boolean }
+export type ChannelRules = {
+  join_muted: boolean; quiet: boolean; allow_camera: boolean; allow_screen: boolean; allow_music: boolean
+  /** El canal de voz tiene su propio chat (nunca en silencio total). */
+  allow_chat: boolean
+}
 
 export const ICONS: Record<string, LucideIcon> = {
   'audio-lines': AudioLines, mic: Mic, 'gamepad-2': Gamepad2, swords: Swords, music: Music, headphones: Headphones,
@@ -30,14 +34,14 @@ export const COLORS: Record<ChannelColor, { name: string; hex: string }> = {
   sand: { name: 'Arena', hex: '#D9B98C' }
 }
 
-const OPEN: ChannelRules = { join_muted: false, quiet: false, allow_camera: true, allow_screen: true, allow_music: false }
+const OPEN: ChannelRules = { join_muted: false, quiet: false, allow_camera: true, allow_screen: true, allow_music: false, allow_chat: true }
 
 export const KINDS: Record<ChannelKind, { name: string; hint: string; icon: string; color: ChannelColor; mode: VoiceMode; rules: ChannelRules }> = {
   charla: { name: 'Charla', hint: 'Para hablar de todo, micrófono abierto.', icon: 'audio-lines', color: 'amber', mode: 'abierto', rules: OPEN },
   juego: { name: 'Juego', hint: 'Partidas en grupo. Ideal con límite de personas.', icon: 'gamepad-2', color: 'sky', mode: 'abierto', rules: OPEN },
   afk: {
     name: 'AFK', hint: 'Silencio total: nadie habla ni se escucha nada.', icon: 'moon', color: 'slate', mode: 'silencio',
-    rules: { join_muted: true, quiet: true, allow_camera: false, allow_screen: false, allow_music: false }
+    rules: { join_muted: true, quiet: true, allow_camera: false, allow_screen: false, allow_music: false, allow_chat: false }
   },
   escenario: {
     name: 'Escenario', hint: 'Hablan dueño, admins y moderadores; el resto escucha.', icon: 'presentation', color: 'rose', mode: 'escucha',

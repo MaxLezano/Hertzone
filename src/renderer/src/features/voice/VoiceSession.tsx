@@ -112,7 +112,38 @@ export function VoiceProvider({ children, onError, onNotice }: { children: React
     void roomRef.current?.localParticipant.setAttributes({ deafened: value ? '1' : '0' }).catch(() => undefined)
   }
 
+  /**
+   * Cómo estaba yo (micrófono y audio) antes de entrar a un canal que me silencia solo
+   * (silencio total o "entrar silenciado"). Al salir a un canal normal o cortar, vuelvo a eso.
+   */
+  const ownAudio = useRef<{ muted: boolean; deafened: boolean } | null>(null)
+
+  const setAudioState = (muted: boolean, deaf: boolean) => {
+    setSelfMuted(muted)
+    setDeafened(deaf)
+    state.current = { ...state.current, selfMuted: muted, deafened: deaf }
+  }
+
+  /** Aplica lo que impone el canal y recuerda (o devuelve) mi estado propio. */
+  const applyChannelAudio = (ch: Channel) => {
+    const silent = ch.voice_mode === 'silencio'
+    const forcesMute = silent || ch.join_muted
+    const cur = { muted: state.current.selfMuted, deafened: state.current.deafened }
+    if (forcesMute) ownAudio.current ??= cur
+    const base = ownAudio.current ?? cur
+    if (!forcesMute) ownAudio.current = null
+    setAudioState(forcesMute || base.muted, silent || base.deafened)
+  }
+
+  const restoreOwnAudio = () => {
+    const own = ownAudio.current
+    if (state.current.channel?.voice_mode === 'silencio') return
+    ownAudio.current = null
+    if (own) setAudioState(own.muted, own.deafened)
+  }
+
   const reset = () => {
+    restoreOwnAudio()
     roomRef.current = null
     channelRef.current = null
     setRoom(null)
@@ -166,7 +197,7 @@ export function VoiceProvider({ children, onError, onNotice }: { children: React
       setRoom(null)
       setConnectedAt(null)
       setTalkingState(false)
-      if (ch.join_muted || ch.voice_mode === 'silencio') setSelfMuted(true)
+      applyChannelAudio(ch)
       previousClosed = true
       if (previous) await previous.disconnect()
       if (seq !== joinSeq.current) return
@@ -257,6 +288,8 @@ export function VoiceProvider({ children, onError, onNotice }: { children: React
   }, [])
 
   const toggleMute = useCallback(() => {
+    if (state.current.channel?.voice_mode === 'silencio') return // en silencio total no se toca nada
+    ownAudio.current = null // lo eligió a mano: ya no hay estado propio que devolver
     const { selfMuted: m, deafened: d } = state.current
     if (d) {
       // Activar el micrófono estando ensordecido también devuelve el audio.
@@ -275,6 +308,8 @@ export function VoiceProvider({ children, onError, onNotice }: { children: React
   }, [syncMic])
 
   const toggleDeafen = useCallback(() => {
+    if (state.current.channel?.voice_mode === 'silencio') return
+    ownAudio.current = null
     const next = !state.current.deafened
     setDeafened(next)
     state.current = { ...state.current, deafened: next }

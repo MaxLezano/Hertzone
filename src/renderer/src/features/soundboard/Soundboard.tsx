@@ -140,7 +140,7 @@ export function SoundboardButton({ onManage }: { onManage: (serverId: string) =>
 type Draft = { file: File; buffer: AudioBuffer; name: string; start: number }
 
 /** Configurar (estación) > Botonera: subir, escuchar y borrar sonidos. */
-export function SoundboardSection({ server, myId, myRank }: { server: Server; myId: string; myRank: number }) {
+export function SoundboardSection({ server, myId, canManage }: { server: Server; myId: string; canManage: boolean }) {
   const { toast, confirm } = useFeedback()
   const { sounds, loaded, error, reload } = useSounds(server.id)
   const [draft, setDraft] = useState<Draft | null>(null)
@@ -316,7 +316,7 @@ export function SoundboardSection({ server, myId, myRank }: { server: Server; my
               <button className="btn ghost sm" disabled={!!busy} onClick={() => void listen(s)}>
                 {busy === `play:${s.id}` ? <span className="spinner" /> : <Play size={14} />} Escuchar
               </button>
-              {(s.created_by === myId || myRank >= 2) && (
+              {(s.created_by === myId || canManage) && (
                 <button className="btn ghost sm danger" disabled={!!busy} onClick={() => void remove(s)}>
                   {busy === `del:${s.id}` ? <span className="spinner" /> : <Trash2 size={14} />} Borrar
                 </button>

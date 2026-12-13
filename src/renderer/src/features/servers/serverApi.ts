@@ -4,7 +4,8 @@ import { functionErrorMessage, unwrap } from '@/shared/errors'
 export type Server = { id: string; name: string; owner_id: string; is_public: boolean; invite_code: string; icon_path: string | null }
 export type FriendInviteState = { user_id: string; display_name: string; avatar_url: string | null; state: 'member' | 'invited' | 'none' }
 export type Role = 'owner' | 'admin' | 'mod' | 'member'
-export type Member = { user_id: string; role: Role; display_name: string; avatar_url: string | null }
+/** `role` sólo marca al dueño ('owner'); el rol real es `role_id` (null = el de por defecto). */
+export type Member = { user_id: string; role: Role; role_id: string | null; display_name: string; avatar_url: string | null }
 export type Ban = { user_id: string; email: string; banned_at: string }
 export type PendingInvite = { id: string; invited_email: string; created_at: string }
 export type ServerPreview = { server_id: string; name: string; member_count: number; already_member: boolean }
@@ -96,13 +97,14 @@ export const serverApi = {
     const rows = unwrap(
       await supabase
         .from('server_members')
-        .select('user_id, role, profiles(display_name, avatar_url)')
+        .select('user_id, role, role_id, profiles(display_name, avatar_url)')
         .eq('server_id', serverId)
         .order('joined_at')
-    ) as unknown as { user_id: string; role: Member['role']; profiles: { display_name: string; avatar_url: string | null } | null }[]
+    ) as unknown as { user_id: string; role: Member['role']; role_id: string | null; profiles: { display_name: string; avatar_url: string | null } | null }[]
     return rows.map((r) => ({
       user_id: r.user_id,
       role: r.role,
+      role_id: r.role_id,
       display_name: r.profiles?.display_name ?? 'Usuario',
       avatar_url: r.profiles?.avatar_url ?? null
     }))
@@ -119,8 +121,9 @@ export const serverApi = {
   ban: (serverId: string, userId: string) => moderate({ action: 'ban', serverId, userId }),
   remove: (serverId: string) => moderate({ action: 'delete-server', serverId }),
   removeChannel: (channelId: string) => moderate({ action: 'delete-channel', channelId }),
-  setRole: async (serverId: string, userId: string, role: Exclude<Role, 'owner'>) => {
-    unwrap(await supabase.rpc('set_member_role', { p_server_id: serverId, p_user_id: userId, p_role: role }))
+  /** Rol de alguien (null = el de por defecto). */
+  setRole: async (serverId: string, userId: string, roleId: string | null) => {
+    unwrap(await supabase.rpc('set_member_role', { p_server_id: serverId, p_user_id: userId, p_role_id: roleId }))
   },
   move: (serverId: string, userId: string, channelId: string) => moderate({ action: 'move', serverId, userId, channelId }),
   disconnect: (serverId: string, userId: string) => moderate({ action: 'disconnect', serverId, userId })

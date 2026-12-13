@@ -64,13 +64,16 @@ export function VoiceStage({ demo = [] }: { demo?: PresenceUser[] }) {
   const count = tracks.length + demo.length
   const crowded = count >= SPEAKER_VIEW_FROM
   const manual = useMemo(() => tracks.find((t) => keyOf(t) === focusKey) ?? null, [tracks, focusKey])
-  // Vista automática con mucha gente: en grande, la cámara de quien habla (o la primera tarjeta).
-  const auto =
-    !manual && crowded && layout === 'auto'
-      ? (tracks.find((t) => t.source === Track.Source.Camera && t.participant.identity === activeSpeaker) ??
-        tracks.find((t) => !t.participant.isLocal) ??
-        null)
-      : null
+  // Vista automática con mucha gente: en grande, la cámara de quien habla; si nadie habló todavía,
+  // otra persona (real o de prueba) y, como último recurso, yo.
+  const speakerView = !manual && crowded && layout === 'auto'
+  const speakerTrack = speakerView
+    ? (tracks.find((t) => t.source === Track.Source.Camera && t.participant.identity === activeSpeaker) ??
+      tracks.find((t) => !t.participant.isLocal) ??
+      null)
+    : null
+  const speakerDemo = speakerView && !speakerTrack ? (demo[0] ?? null) : null
+  const auto = speakerView && !speakerTrack && !speakerDemo ? (tracks[0] ?? null) : speakerTrack
   const focused = manual ?? auto
   const layoutToggle = crowded && !manual && (
     <button className="btn sm stage-layout-btn" onClick={() => setLayout((l) => (l === 'auto' ? 'grid' : 'auto'))}>
@@ -80,25 +83,30 @@ export function VoiceStage({ demo = [] }: { demo?: PresenceUser[] }) {
   )
   const toggle = (t: TrackReferenceOrPlaceholder) => setFocusKey((k) => (k === keyOf(t) ? null : keyOf(t)))
 
-  if (focused) {
-    const others = tracks.filter((t) => keyOf(t) !== keyOf(focused))
+  if (focused || speakerDemo) {
+    const others = focused ? tracks.filter((t) => keyOf(t) !== keyOf(focused)) : tracks
+    const otherDemo = speakerDemo ? demo.filter((u) => u.userId !== speakerDemo.userId) : demo
     return (
-      <div className={`stage-focus ${others.length + demo.length ? '' : 'no-strip'}`}>
+      <div className={`stage-focus ${others.length + otherDemo.length ? '' : 'no-strip'}`}>
         <div className="stage-main">
-          <ParticipantTile
-            trackRef={focused}
-            size="lg"
-            focused={!!manual}
-            onToggleFocus={() => (manual ? setFocusKey(null) : toggle(focused))}
-          />
+          {focused ? (
+            <ParticipantTile
+              trackRef={focused}
+              size="lg"
+              focused={!!manual}
+              onToggleFocus={() => (manual ? setFocusKey(null) : toggle(focused))}
+            />
+          ) : (
+            <DemoTile name={speakerDemo!.name} size="lg" />
+          )}
           {layoutToggle}
         </div>
-        {others.length + demo.length > 0 && (
+        {others.length + otherDemo.length > 0 && (
           <div className="stage-strip">
             {others.map((t) => (
               <ParticipantTile key={keyOf(t)} trackRef={t} size="sm" onToggleFocus={() => toggle(t)} />
             ))}
-            {demo.map((u) => <DemoTile key={u.userId} name={u.name} size="sm" />)}
+            {otherDemo.map((u) => <DemoTile key={u.userId} name={u.name} size="sm" />)}
           </div>
         )}
       </div>

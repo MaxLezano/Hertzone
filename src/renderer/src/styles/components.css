@@ -33,7 +33,7 @@
 
 /* Tooltip flotante (portal, nunca se recorta) */
 .tooltip {
-  position: fixed; z-index: 500; pointer-events: none; max-width: 18rem;
+  position: fixed; z-index: 500; pointer-events: none; width: max-content; max-width: min(18rem, calc(100vw - 16px));
   padding: 0.35rem 0.6rem; border-radius: var(--r-sm); background: var(--bg-0); color: var(--text);
   border: 1px solid var(--line-strong); box-shadow: var(--shadow); font-size: 0.75rem; font-weight: 700;
   animation: fade var(--t-fast) var(--ease);

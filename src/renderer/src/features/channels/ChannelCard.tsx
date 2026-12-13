@@ -1,9 +1,9 @@
-import { Pencil } from 'lucide-react'
+import { MessageSquare, Pencil } from 'lucide-react'
 import { Avatar } from '@/shared/ui/Avatar'
 import type { PresenceUser } from '@/features/presence/usePresence'
 import { usePersonDrop } from '@/features/presence/personDrag'
 import { COLORS, ICONS, VOICE_MODES, channelNumber, kindOf } from './channelMeta'
-import type { Channel } from './useChannels'
+import { hasVoiceChat, type Channel } from './useChannels'
 import type { UnreadCount } from '@/features/text/useUnread'
 
 type Props = {
@@ -15,16 +15,20 @@ type Props = {
   canEdit: boolean
   onJoin: () => void
   onEdit: () => void
+  /** Abre el chat propio del canal de voz (sin entrar a la llamada). */
+  onChat?: () => void
   unread?: UnreadCount
 }
 
-export function ChannelCard({ channel, index, occupants, current, connecting, canEdit, onJoin, onEdit, unread }: Props) {
+export function ChannelCard({ channel, index, occupants, current, connecting, canEdit, onJoin, onEdit, onChat, unread }: Props) {
   const Icon = ICONS[channel.icon] ?? ICONS['audio-lines']
   const color = COLORS[channel.color]?.hex ?? COLORS.amber.hex
   const full = !!channel.user_limit && occupants.length >= channel.user_limit && !current
-  // Con 5 o más, 3 caras + "+N" para que nunca invada la fila de botones.
-  const shown = occupants.length > 4 ? occupants.slice(0, 3) : occupants
   const isText = channel.type === 'texto'
+  const chat = !isText && !!onChat && hasVoiceChat(channel)
+  // Caras + "+N" para que nunca invadan la fila de botones (con "Chat" hay menos lugar).
+  const maxFaces = chat && canEdit ? 2 : 4
+  const shown = occupants.length > maxFaces ? occupants.slice(0, maxFaces - 1) : occupants
   const drop = usePersonDrop(isText || channel.id === 'preview' ? null : channel)
 
   if (isText) {
@@ -81,7 +85,7 @@ export function ChannelCard({ channel, index, occupants, current, connecting, ca
           <Icon size={12} /> {kindOf(channel.kind).name}
         </span>
         <span className="grow" />
-        <UnreadBadges unread={unread} compact />
+        {chat && <UnreadBadges unread={unread} compact />}
         {channel.voice_mode !== 'abierto' && <span className="chip">{VOICE_MODES[channel.voice_mode]}</span>}
         {channel.user_limit && (
           <span className={`chip ${full ? 'live' : ''}`}>
@@ -116,6 +120,11 @@ export function ChannelCard({ channel, index, occupants, current, connecting, ca
         ) : (
           <button className="btn primary sm" onClick={onJoin} disabled={full} data-tip={full ? 'Canal lleno' : undefined}>
             Entrar
+          </button>
+        )}
+        {chat && (
+          <button className="btn ghost sm" onClick={onChat}>
+            <MessageSquare size={13} /> Chat
           </button>
         )}
         {canEdit && (

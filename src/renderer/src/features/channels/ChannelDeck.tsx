@@ -6,7 +6,7 @@ import { EmptyState } from '@/shared/ui/Skeleton'
 import type { PresenceUser } from '@/features/presence/usePresence'
 import { ChannelCard, ChannelCardSkeleton, UnreadBadges } from './ChannelCard'
 import { COLORS, channelNumber } from './channelMeta'
-import type { Channel } from './useChannels'
+import { hasVoiceChat, type Channel } from './useChannels'
 import type { UnreadCount } from '@/features/text/useUnread'
 
 type DeckProps = {
@@ -22,6 +22,8 @@ type DeckProps = {
   stationName: string
   onJoin: (c: Channel) => void
   onEdit: (c: Channel) => void
+  /** Abre el chat propio de un canal de voz. */
+  onChat: (c: Channel) => void
   onCreate: () => void
   onInvite: () => void
   /** Se llama cuando termina la animación de conexión (inmediato en la vista de lista). */
@@ -89,6 +91,7 @@ export function ChannelDeck(p: DeckProps) {
           unread={p.unread}
           onJoin={p.onJoin}
           onEdit={p.onEdit}
+          onChat={p.onChat}
         />
       ) : (
         <div className="deck-grid">
@@ -103,6 +106,7 @@ export function ChannelDeck(p: DeckProps) {
               canEdit={p.isOwner}
               onJoin={() => (p.onJoin(c), c.type !== 'texto' && p.onTravelEnd())}
               onEdit={() => p.onEdit(c)}
+              onChat={() => p.onChat(c)}
               unread={p.unread(c.id)}
             />
           ))}
@@ -156,7 +160,7 @@ function Preset({ c, i, p }: { c: Channel; i: number; p: StripProps }) {
         <UnreadBadges unread={p.unread(c.id)} compact />
       ) : (
         <>
-          <UnreadBadges unread={p.unread(c.id)} compact />
+          {hasVoiceChat(c) && <UnreadBadges unread={p.unread(c.id)} compact />}
           {n > 0 && <span className="mono n">{n}</span>}
         </>
       )}

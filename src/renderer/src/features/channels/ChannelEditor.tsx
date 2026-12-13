@@ -31,7 +31,8 @@ export function ChannelEditor({ channel, serverId, index, canDelete, onSave, onD
     quiet: channel?.quiet ?? false,
     allow_camera: channel?.allow_camera ?? true,
     allow_screen: channel?.allow_screen ?? true,
-    allow_music: channel?.allow_music ?? false
+    allow_music: channel?.allow_music ?? false,
+    allow_chat: channel?.allow_chat ?? true
   })
   const [type, setType] = useState<ChannelType>(channel?.type ?? 'voz')
   const isText = type === 'texto'
@@ -89,7 +90,7 @@ export function ChannelEditor({ channel, serverId, index, canDelete, onSave, onD
 
         <form className="sheet-body" id="channel-form" onSubmit={(e) => (e.preventDefault(), void run('save', () => onSave({
               ...draft,
-              ...(draft.voice_mode === 'silencio' ? { join_muted: true, allow_camera: false, allow_screen: false, allow_music: false } : {}),
+              ...(draft.voice_mode === 'silencio' ? { join_muted: true, allow_camera: false, allow_screen: false, allow_music: false, allow_chat: false } : {}),
               ...(channel ? {} : { type }),
               name: draft.name.trim(),
               description: draft.description?.trim() || null
@@ -208,6 +209,7 @@ export function ChannelEditor({ channel, serverId, index, canDelete, onSave, onD
             <div className="rules">
               {(
                 [
+                  ['allow_chat', 'Chat del canal', 'Un chat propio para este canal, aparte de los canales de texto.'],
                   ['join_muted', 'Entrar silenciado', 'El micrófono arranca apagado al entrar.'],
                   ['quiet', 'Sin sonidos de aviso', 'No suenan entradas ni salidas de gente.'],
                   ['allow_camera', 'Permitir cámara', 'Si se apaga, nadie puede encender la cámara acá.'],
@@ -221,7 +223,9 @@ export function ChannelEditor({ channel, serverId, index, canDelete, onSave, onD
                   <label key={key} className={`rule-row ${forced ? 'disabled' : ''}`}>
                     <span className="grow">
                       <span className="strong small">{title}</span>
-                      <span className="faint tiny block">{forced ? 'Incluido en silencio total.' : hint}</span>
+                      <span className="faint tiny block">
+                        {!forced ? hint : key === 'allow_chat' ? 'En silencio total no hay chat.' : 'Incluido en silencio total.'}
+                      </span>
                     </span>
                     <Switch checked={value} disabled={forced} onChange={(v) => set({ [key]: v })} label={title} />
                   </label>

@@ -9,7 +9,7 @@ import { serverApi } from '@/features/servers/serverApi'
 import { StationSwitcher } from '@/features/servers/StationSwitcher'
 import { CreateServerDialog } from '@/features/servers/CreateServerDialog'
 import { JoinServerDialog } from '@/features/servers/JoinServerDialog'
-import { useChannels, type Channel, type ChannelPatch } from '@/features/channels/useChannels'
+import { hasVoiceChat, useChannels, type Channel, type ChannelPatch } from '@/features/channels/useChannels'
 import { ChannelDeck, ChannelStrip } from '@/features/channels/ChannelDeck'
 import { ChannelEditor } from '@/features/channels/ChannelEditor'
 import { channelNumber } from '@/features/channels/channelMeta'
@@ -32,7 +32,8 @@ import { settingsStore, useSettings } from '@/features/settings/settingsStore'
 import { useUnread } from '@/features/text/useUnread'
 import type { Message } from '@/features/text/messagesApi'
 import { demoPeople, demoStore, isDemoId, useDemo } from '@/features/dev/demo'
-import { permsFor, rankOf } from '@/features/servers/roles'
+import { buildAccess } from '@/features/servers/roles'
+import { useRoles } from '@/features/servers/useRoles'
 import { useVoice } from '@/features/voice/VoiceSession'
 import { VoiceStage } from '@/features/voice/VoiceStage'
 import { SettingsDialog, type SettingsTab } from '@/features/settings/SettingsDialog'
@@ -115,14 +116,14 @@ export function Shell({ session }: { session: Session }) {
   const [retryingServers, setRetryingServers] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selected = servers.find((s) => s.id === selectedId) ?? null
-  const isOwner = selected?.owner_id === me.userId
   const { channels, loading: channelsLoading, error: channelsError, create, update, reorder } = useChannels(selected?.id ?? null)
   const { members: realMembers } = useMembers(selected?.id ?? null)
-  const myRank = isOwner ? 3 : rankOf(realMembers, me.userId)
-  const perms = permsFor(myRank)
+  const { roles: stationRoles, error: rolesError, reload: reloadRoles } = useRoles(selected?.id ?? null)
   const [openTextId, setOpenTextId] = useState<string | null>(null)
   /** Canal abierto a pantalla completa: uno de texto o, desde una mención, el chat de un canal de voz. */
-  const openText = channels.find((c) => c.id === openTextId) ?? null
+  const openText = channels.find((c) => c.id === openTextId && (c.type === 'texto' || hasVoiceChat(c))) ?? null
+  /** El chat abierto a pantalla completa es el de mi llamada. */
+  const openingCallChat = !!openText && !!voice.room && openText.id === voice.channel?.id
   /** Canal a abrir al llegar a otra estación (desde la bandeja de menciones). */
   const openAfterSwitch = useRef<{ serverId: string; channelId: string } | null>(null)
   useEffect(() => {
@@ -154,7 +155,8 @@ export function Shell({ session }: { session: Session }) {
   // El canal de la llamada al día (nombre, reglas) si es de la estación que miro.
   const callChannel = voice.channel ? (channels.find((c) => c.id === voice.channel!.id) ?? voice.channel) : null
   const showingStage = !!voice.room && !!voice.channel && selected?.id === voice.channel.server_id && callView === 'stage' && !openText
-  const callChat = callChatOpen && showingStage ? callChannel : null
+  const callHasChat = !!callChannel && hasVoiceChat(callChannel)
+  const callChat = callChatOpen && showingStage && callHasChat ? callChannel : null
 
   // No leídos y menciones de todas mis estaciones.
   const mentionCtx = useRef({ servers, channels, selectedId: selected?.id ?? null, members: realMembers })
@@ -193,7 +195,7 @@ export function Shell({ session }: { session: Session }) {
   // Participantes de prueba (sólo en desarrollo) mezclados con la gente real.
   const demo = useDemo()
   const voiceIdsKey = channels.filter((c) => c.type !== 'texto').map((c) => c.id).join(',')
-  const fake = useMemo(() => demoPeople(demo, voiceIdsKey ? voiceIdsKey.split(',') : [], myChannelId), [demo, voiceIdsKey, myChannelId])
+  const fake = useMemo(() => demoPeople(demo, voiceIdsKey ? voiceIdsKey.split(',') : [], myChannelId, stationRoles ?? []), [demo, voiceIdsKey, myChannelId, stationRoles])
   // Sólo miembros de la estación, con el nombre y el avatar de la base (no los que publica cada uno).
   const presenceHere = selected ? presence[selected.id] : undefined
   const realOnline = useMemo(() => {
@@ -206,6 +208,13 @@ export function Shell({ session }: { session: Session }) {
   }, [presenceHere, realMembers])
   const online = useMemo(() => (realOnline && fake.online.length ? [...realOnline, ...fake.online] : realOnline), [realOnline, fake.online])
   const members = useMemo(() => (realMembers && fake.members.length ? [...realMembers, ...fake.members] : realMembers), [realMembers, fake.members])
+  // Roles y permisos (también de la gente de prueba). La base decide; esto sólo muestra u oculta acciones.
+  const access = useMemo(() => buildAccess(selected?.owner_id ?? null, members, stationRoles ?? [], me.userId), [selected?.owner_id, members, stationRoles, me.userId])
+  const perms = {
+    manageChannels: access.me.can('manage_channels'),
+    invite: access.me.can('invite'),
+    deleteMessages: access.me.can('delete_messages')
+  }
   const demoInCall = useMemo(() => fake.online.filter((u) => u.channelId && u.channelId === myChannelId), [fake.online, myChannelId])
   // Los de prueba no pasan por LiveKit: sus entradas y salidas de mi canal suenan desde acá.
   const demoPrev = useRef<{ channel: string | null; ids: Set<string> }>({ channel: null, ids: new Set() })
@@ -368,11 +377,11 @@ export function Shell({ session }: { session: Session }) {
         .then(() => toast(`${name} fue desconectado de la voz`, 'success'))
         .catch((e) => toast(errorMessage(e), 'error'))
     },
-    setRole: (userId, name, role) => {
-      if (isDemoId(userId)) return demoStore.setRole(userId, role)
+    setRole: (userId, name, roleId) => {
+      if (isDemoId(userId)) return demoStore.setRole(userId, roleId)
       if (!selected) return
       serverApi
-        .setRole(selected.id, userId, role)
+        .setRole(selected.id, userId, roleId)
         .then(() => toast(`Rol de ${name} actualizado`, 'success'))
         .catch((e) => toast(errorMessage(e), 'error'))
     },
@@ -465,7 +474,7 @@ export function Shell({ session }: { session: Session }) {
   else if (openText)
     main = (
       <>
-        {inCall && voiceServer && (
+        {inCall && voiceServer && !openingCallChat && (
           <button className="call-banner" onClick={() => (setOpenTextId(null), setSelectedId(voiceServer.id), setCallView('stage'))}>
             <Radio size={15} /> Estás en llamada en <strong>{voiceServer.name}</strong> · {callChannel?.name}
             <span className="grow" />
@@ -478,8 +487,10 @@ export function Shell({ session }: { session: Session }) {
           me={me}
           members={members}
           canModerate={perms.deleteMessages}
+          access={access}
           unreadSince={unread.since}
-          onBack={() => setOpenTextId(null)}
+          onBack={() => (openingCallChat ? (setOpenTextId(null), setCallView('stage')) : setOpenTextId(null))}
+          backLabel={openingCallChat ? 'Volver a la llamada' : 'Canales'}
         />
       </>
     )
@@ -491,11 +502,11 @@ export function Shell({ session }: { session: Session }) {
           extra={demoInCall.length}
           onMap={() => setCallView('map')}
           music={callAllowsMusic ? { on: !settings.listenHidden, onToggle: () => settingsStore.set({ listenHidden: !settings.listenHidden }) } : undefined}
-          chat={{
-            open: callChatOpen,
-            unread: unread.forChannel(voice.channel!.id).unread,
-            onToggle: () => setCallChatOpen((v) => !v)
-          }}
+          chat={
+            callHasChat
+              ? { open: callChatOpen, unread: unread.forChannel(voice.channel!.id).unread, onToggle: () => setCallChatOpen((v) => !v) }
+              : undefined
+          }
         />
         <ChannelStrip
           channels={channels}
@@ -518,10 +529,12 @@ export function Shell({ session }: { session: Session }) {
                 me={me}
                 members={members}
                 canModerate={perms.deleteMessages}
+                access={access}
                 unreadSince={unread.since}
                 onBack={() => setCallChatOpen(false)}
                 backLabel="Cerrar chat"
                 compact
+                onExpand={() => setOpenTextId(callChat.id)}
               />
             </aside>
           )}
@@ -551,6 +564,7 @@ export function Shell({ session }: { session: Session }) {
           stationName={selected.name}
           onJoin={openChannel}
           onTravelEnd={() => setTravelDone(true)}
+          onChat={(c) => setOpenTextId(c.id)}
           onEdit={(c) => setEditor({ channel: c })}
           onCreate={() => setEditor({ channel: null })}
           onInvite={() => setDialog({ kind: 'invite' })}
@@ -621,7 +635,7 @@ export function Shell({ session }: { session: Session }) {
         currentChannelId={voice.channel?.id ?? null}
         inCall={inCall}
         myId={me.userId}
-        myRank={myRank}
+        access={access}
         actions={personActions}
         friendState={(id) => friends.stateOf.get(id)}
         canBefriend={(id) => !isDemoId(id)}
@@ -642,7 +656,7 @@ export function Shell({ session }: { session: Session }) {
       )}
       {dialog?.kind === 'friends' && <FriendsDialog data={friends} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'invite' && selected && (
-        <InviteDialog server={selected} canInvite={myRank >= 2} onClose={() => setDialog(null)} />
+        <InviteDialog server={selected} canInvite={perms.invite} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === 'invitations' && (
         <InvitationsDialog
@@ -674,7 +688,10 @@ export function Shell({ session }: { session: Session }) {
           key={selected.id}
           server={selected}
           myId={me.userId}
-          myRank={myRank}
+          access={access}
+          roles={stationRoles}
+          rolesError={rolesError}
+          onRetryRoles={() => void reloadRoles()}
           channels={channels}
           initialTab={dialog.tab}
           onEditChannel={(c) => setEditor({ channel: c })}

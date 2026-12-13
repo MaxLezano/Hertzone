@@ -89,8 +89,11 @@ Deno.serve(async (req) => {
     }
     case 'move':
     case 'disconnect': {
-      const { data: allowed } = await db.rpc('can_moderate', { p_server_id: body.serverId, p_user_id: body.userId })
-      if (!allowed) return json({ error: 'No tenés permiso para mover a esa persona' }, 403)
+      const perm = body.action === 'move' ? 'move_members' : 'disconnect_members'
+      const { data: allowed } = await db.rpc('can_act_with', { p_server_id: body.serverId, p_user_id: body.userId, p_perm: perm })
+      if (!allowed) {
+        return json({ error: body.action === 'move' ? 'No tenés permiso para mover a esa persona' : 'No tenés permiso para desconectar a esa persona' }, 403)
+      }
       const { data: chans } = await db.from('channels').select('id, type').eq('server_id', body.serverId)
       const voice = (chans ?? []).filter((c) => c.type !== 'texto').map((c) => c.id as string)
       const lk = livekit()

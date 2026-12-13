@@ -18,10 +18,10 @@ export type Channel = {
 } & ChannelRules
 
 export type ChannelPatch = Partial<
-  Pick<Channel, 'name' | 'kind' | 'icon' | 'color' | 'description' | 'user_limit' | 'voice_mode' | 'join_muted' | 'quiet' | 'allow_camera' | 'allow_screen' | 'allow_music'>
+  Pick<Channel, 'name' | 'kind' | 'icon' | 'color' | 'description' | 'user_limit' | 'voice_mode' | 'join_muted' | 'quiet' | 'allow_camera' | 'allow_screen' | 'allow_music' | 'allow_chat'>
 >
 
-export const CHANNEL_COLUMNS = 'id,server_id,type,name,kind,icon,color,description,user_limit,voice_mode,position,join_muted,quiet,allow_camera,allow_screen,allow_music'
+export const CHANNEL_COLUMNS = 'id,server_id,type,name,kind,icon,color,description,user_limit,voice_mode,position,join_muted,quiet,allow_camera,allow_screen,allow_music,allow_chat'
 
 export function useChannels(serverId: string | null) {
   const [channels, setChannels] = useState<Channel[]>([])
@@ -83,3 +83,7 @@ export function useChannels(serverId: string | null) {
 
   return { channels, loading, error, create, update, reorder, reload }
 }
+
+/** El canal de voz tiene chat propio: lo eligió quien lo creó y nunca en silencio total. */
+export const hasVoiceChat = (c: Pick<Channel, 'type' | 'allow_chat' | 'voice_mode'>) =>
+  c.type !== 'texto' && c.allow_chat !== false && c.voice_mode !== 'silencio'

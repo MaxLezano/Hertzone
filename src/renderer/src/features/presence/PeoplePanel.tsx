@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMaybeRoomContext, useSpeakingParticipants } from '@livekit/components-react'
-import { ArrowRightLeft, Check, Crown, PhoneOff, Radio, Shield, ShieldCheck, UserCheck, UserMinus, UserPlus, Volume2 } from 'lucide-react'
+import { ArrowRightLeft, Check, Crown, PhoneOff, Radio, ShieldCheck, UserCheck, UserMinus, UserPlus, Volume2 } from 'lucide-react'
 import type { FriendState } from '@/features/friends/useFriends'
 import { participantVolumes } from '@/features/voice/participantVolumes'
 import { signalLevel, useRoomPings } from '@/features/voice/ping'
@@ -9,8 +9,10 @@ import { SignalMeter, demoPing } from '@/features/voice/ParticipantTile'
 import { isDemoId } from '@/features/dev/demo'
 import { Avatar } from '@/shared/ui/Avatar'
 import { Skeleton } from '@/shared/ui/Skeleton'
-import type { Member, Role } from '@/features/servers/serverApi'
-import { ROLE_LABEL, ROLE_RANK, assignableRoles, outranks } from '@/features/servers/roles'
+import type { Member } from '@/features/servers/serverApi'
+import type { Access, StationRole } from '@/features/servers/roles'
+import { RoleChip } from '@/features/servers/RolesSection'
+import { COLORS } from '@/features/channels/channelMeta'
 import type { Channel } from '@/features/channels/useChannels'
 import { channelNumber } from '@/features/channels/channelMeta'
 import type { PresenceUser } from './usePresence'
@@ -19,7 +21,8 @@ import { personDrag, useDraggedPerson, usePersonDrop } from './personDrag'
 export type PersonActions = {
   move: (userId: string, name: string, channel: Channel) => void
   disconnect: (userId: string, name: string) => void
-  setRole: (userId: string, name: string, role: Exclude<Role, 'owner'>) => void
+  /** roleId null = el rol por defecto. */
+  setRole: (userId: string, name: string, roleId: string | null) => void
   kick: (userId: string, name: string) => void
   addFriend: (userId: string, name: string) => void
 }
@@ -31,7 +34,7 @@ type Props = {
   currentChannelId: string | null
   inCall: boolean
   myId: string
-  myRank: number
+  access: Access
   actions: PersonActions
   /** Relación de amistad con cada persona (undefined si no hay ninguna). */
   friendState: (userId: string) => FriendState | undefined
@@ -44,11 +47,19 @@ function SpeakingSet({ children }: { children: (speaking: Set<string>) => React.
   return <>{children(ids)}</>
 }
 
-function RoleMark({ role }: { role: Role | undefined }) {
-  if (role === 'owner') return <Crown size={12} className="role-mark owner" aria-label="Dueño" data-tip="Dueño" />
-  if (role === 'admin') return <ShieldCheck size={12} className="role-mark admin" aria-label="Admin" data-tip="Admin" />
-  if (role === 'mod') return <Shield size={12} className="role-mark mod" aria-label="Moderador" data-tip="Moderador" />
-  return null
+/** Marca junto al nombre: corona del dueño o escudo del color de su rol (el rol por defecto no lleva marca). */
+function RoleMark({ role, owner }: { role: StationRole | null; owner: boolean }) {
+  if (owner) return <Crown size={12} className="role-mark owner" aria-label="Dueño" data-tip="Dueño" />
+  if (!role || role.is_default) return null
+  return (
+    <ShieldCheck
+      size={12}
+      className="role-mark custom"
+      style={{ ['--role-color' as string]: COLORS[role.color]?.hex }}
+      aria-label={role.name}
+      data-tip={role.name}
+    />
+  )
 }
 
 /** Volumen personal de alguien (sólo lo escuchás vos). Se aplica en vivo si está en tu llamada. */
@@ -63,7 +74,7 @@ function VolumeRow({ userId, name }: { userId: string; name: string }) {
   return (
     <div className="menu-volume">
       <span className="label row" style={{ gap: 6 }}>
-        <Volume2 size={12} /> Volumen para vos
+        <Volume2 size={12} /> Volumen
         <span className="grow" />
         <span className="mono faint">{Math.round(volume * 100)} %</span>
       </span>
@@ -76,7 +87,6 @@ type PersonProps = {
   userId: string
   name: string
   url: string | null
-  role: Role | undefined
   speaking?: boolean
   offline?: boolean
   voiceChannelId?: string | null
@@ -103,7 +113,6 @@ export function PeoplePanel(p: Props) {
     )
   }
 
-  const roleOf = new Map(p.members.map((m) => [m.user_id, m.role]))
   const voiceChannels = p.channels.filter((c) => c.type !== 'texto')
   const onlineIds = new Set(p.online.map((u) => u.userId))
   const offline = p.members.filter((m) => !onlineIds.has(m.user_id))
@@ -111,14 +120,19 @@ export function PeoplePanel(p: Props) {
 
   // Función (no componente) para que el menú abierto no se reinicie cuando cambia la presencia.
   const person = (x: PersonProps) => {
-    const targetRank = x.role ? ROLE_RANK[x.role] : 0
-    const canModerate = !x.self && outranks(p.myRank, targetRank)
-    const roles = canModerate && p.myRank >= 2 ? assignableRoles(p.myRank) : []
+    const a = p.access
+    const owner = a.isOwner(x.userId)
+    const role = a.roleOf(x.userId)
+    const below = !x.self && a.canActOn(x.userId)
+    const canMove = below && a.me.can('move_members')
+    const canDisconnect = below && a.me.can('disconnect_members')
+    const canKick = below && a.me.can('kick')
+    const canRole = below && a.me.can('manage_roles') && !!role
     const body = (
       <>
         <Avatar name={x.name} url={x.url} size={28} speaking={x.speaking} online={!x.offline} />
         <span className="ellipsis strong small">{x.name}</span>
-        <RoleMark role={x.role} />
+        <RoleMark role={role} owner={owner} />
         {x.self && <span className="tag faint tiny">Vos</span>}
         {x.ping !== undefined && <SignalMeter ping={x.ping} level={signalLevel(x.ping)} />}
       </>
@@ -129,15 +143,15 @@ export function PeoplePanel(p: Props) {
       <PersonMenu
         key={x.userId}
         label={`Acciones para ${x.name}`}
-        className={`person actionable ${x.offline ? 'offline' : ''} ${canModerate && x.voiceChannelId ? 'draggable' : ''}`}
+        className={`person actionable ${x.offline ? 'offline' : ''} ${canMove && x.voiceChannelId ? 'draggable' : ''}`}
         body={body}
-        drag={canModerate && x.voiceChannelId ? { userId: x.userId, name: x.name, fromChannelId: x.voiceChannelId } : undefined}
+        drag={canMove && x.voiceChannelId ? { userId: x.userId, name: x.name, fromChannelId: x.voiceChannelId } : undefined}
       >
         {(close) => (
           <>
             <div className="menu-title row" style={{ gap: 8 }}>
               <span className="strong small ellipsis grow">{x.name}</span>
-              <span className={`chip role-${x.role ?? 'member'}`}>{ROLE_LABEL[x.role ?? 'member']}</span>
+              <RoleChip role={role} owner={owner} />
             </div>
             <div className="menu-sep" />
             <VolumeRow userId={x.userId} name={x.name} />
@@ -153,11 +167,11 @@ export function PeoplePanel(p: Props) {
                 </button>
               )
             })()}
-            {canModerate && x.voiceChannelId && (
+            {(canMove || canDisconnect) && x.voiceChannelId && (
               <>
                 <div className="menu-sep" />
-                <span className="label menu-title">Mover a</span>
-                {voiceChannels.map((c) => {
+                {canMove && <span className="label menu-title">Mover a</span>}
+                {canMove && voiceChannels.map((c) => {
                   const i = p.channels.indexOf(c)
                   const here = c.id === x.voiceChannelId
                   return (
@@ -175,31 +189,33 @@ export function PeoplePanel(p: Props) {
                     </button>
                   )
                 })}
-                <button role="menuitem" className="menu-item" onClick={() => (close(), p.actions.disconnect(x.userId, x.name))}>
-                  <PhoneOff size={14} /> Desconectar de la voz
-                </button>
+                {canDisconnect && (
+                  <button role="menuitem" className="menu-item" onClick={() => (close(), p.actions.disconnect(x.userId, x.name))}>
+                    <PhoneOff size={14} /> Desconectar de la estación
+                  </button>
+                )}
               </>
             )}
-            {roles.length > 0 && (
+            {canRole && (
               <>
                 <div className="menu-sep" />
-                <span className="label menu-title">Rol</span>
-                {roles.map((r) => (
-                  <button
-                    key={r}
-                    role="menuitem"
-                    className={`menu-item ${x.role === r ? 'checked' : ''}`}
-                    disabled={x.role === r}
-                    onClick={() => (close(), p.actions.setRole(x.userId, x.name, r))}
+                <label className="menu-role">
+                  <span className="label">Rol</span>
+                  <select
+                    className="input sm"
+                    value={role!.id}
+                    onChange={(e) => {
+                      const next = a.roles.find((r) => r.id === e.target.value)
+                      if (next) (close(), p.actions.setRole(x.userId, x.name, next.is_default ? null : next.id))
+                    }}
                   >
-                    <RoleIcon role={r} /> {ROLE_LABEL[r]}
-                    {x.role === r && <span className="check tiny">Actual</span>}
-                  </button>
-                ))}
+                    {a.below.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                  </select>
+                </label>
               </>
             )}
-            {canModerate && <div className="menu-sep" />}
-            {canModerate && <button role="menuitem" className="menu-item danger" onClick={() => (close(), p.actions.kick(x.userId, x.name))}>
+            {canKick && <div className="menu-sep" />}
+            {canKick && <button role="menuitem" className="menu-item danger" onClick={() => (close(), p.actions.kick(x.userId, x.name))}>
               <UserMinus size={14} /> Expulsar de la estación
             </button>}
           </>
@@ -221,7 +237,7 @@ export function PeoplePanel(p: Props) {
               <span className="mono faint">{here.length}</span>
             </span>
             {here.map((u) => (
-              person({ userId: u.userId, name: u.name, url: u.avatarUrl, role: roleOf.get(u.userId), speaking: c.id === p.currentChannelId && speaking.has(u.userId), voiceChannelId: c.id, self: u.userId === p.myId, ping: c.id === p.currentChannelId && p.inCall ? (isDemoId(u.userId) ? demoPing(u.name) : (pings.get(u.userId) ?? null)) : undefined })
+              person({ userId: u.userId, name: u.name, url: u.avatarUrl, speaking: c.id === p.currentChannelId && speaking.has(u.userId), voiceChannelId: c.id, self: u.userId === p.myId, ping: c.id === p.currentChannelId && p.inCall ? (isDemoId(u.userId) ? demoPing(u.name) : (pings.get(u.userId) ?? null)) : undefined })
             ))}
           </ChannelGroup>
         )
@@ -230,14 +246,14 @@ export function PeoplePanel(p: Props) {
         <span className="label">Disponibles · {free.length}</span>
         {free.length === 0 && <p className="faint tiny" style={{ padding: '0 0.5rem' }}>Todos están en un canal.</p>}
         {free.map((u) => (
-          person({ userId: u.userId, name: u.name, url: u.avatarUrl, role: roleOf.get(u.userId), self: u.userId === p.myId })
+          person({ userId: u.userId, name: u.name, url: u.avatarUrl, self: u.userId === p.myId })
         ))}
       </div>
       {offline.length > 0 && (
         <div className="people-group">
           <span className="label">Fuera del aire · {offline.length}</span>
           {offline.map((m) => (
-            person({ userId: m.user_id, name: m.display_name, url: m.avatar_url, role: m.role, offline: true, self: m.user_id === p.myId })
+            person({ userId: m.user_id, name: m.display_name, url: m.avatar_url, offline: true, self: m.user_id === p.myId })
           ))}
         </div>
       )}
@@ -264,19 +280,29 @@ function ChannelGroup({ channel, count, children }: { channel: Channel; count: n
   )
 }
 
-function RoleIcon({ role }: { role: Role }) {
-  if (role === 'admin') return <ShieldCheck size={14} />
-  if (role === 'mod') return <Shield size={14} />
-  return <span style={{ width: 14 }} />
-}
-
 /** Fila de persona que abre un menú flotante (en portal, para que el panel no lo recorte). */
 type DragInfo = { userId: string; name: string; fromChannelId: string }
 
 function PersonMenu({ label, className, body, drag, children }: { label: string; className: string; body: React.ReactNode; drag?: DragInfo; children: (close: () => void) => React.ReactNode }) {
-  const [pos, setPos] = useState<{ top: number; left: number; up: boolean } | null>(null)
+  /** Dónde se pidió el menú (el mouse o la fila); después se acomoda para entrar entero en la ventana. */
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null)
   const btn = useRef<HTMLButtonElement>(null)
   const pop = useRef<HTMLDivElement>(null)
+  const [place, setPlace] = useState<{ top: number; left: number } | null>(null)
+
+  useLayoutEffect(() => {
+    const el = pop.current
+    setPlace(null)
+    if (!pos || !el) return
+    const M = 8
+    const { width, height } = el.getBoundingClientRect()
+    const left = Math.max(M, Math.min(window.innerWidth - width - M, pos.left))
+    // Si no entra hacia abajo, se abre hacia arriba; si tampoco, se pega al borde (y scrollea por dentro).
+    let top = pos.top
+    if (top + height > window.innerHeight - M) top = pos.top - height
+    top = Math.max(M, Math.min(window.innerHeight - height - M, top))
+    setPlace({ top, left })
+  }, [pos])
 
   useEffect(() => {
     if (!pos) return
@@ -296,12 +322,21 @@ function PersonMenu({ label, className, body, drag, children }: { label: string;
     }
   }, [pos])
 
-  const open = () => {
-    if (pos) return setPos(null)
+  /** Clic derecho: en el mouse. Teclado (Enter, Espacio o la tecla de menú): debajo de la fila. */
+  const openAt = (x: number | null, y: number | null) => {
     const r = btn.current!.getBoundingClientRect()
-    const width = 248
-    const up = r.bottom > window.innerHeight * 0.55
-    setPos({ top: up ? r.top - 6 : r.bottom + 6, left: Math.max(8, Math.min(window.innerWidth - width - 8, r.right - width)), up })
+    setPos(x === null || y === null ? { top: r.bottom + 6, left: r.right - 248 } : { top: y, left: x })
+  }
+  const onContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault()
+    // La tecla de menú del teclado manda el evento sin coordenadas reales.
+    openAt(e.clientX || e.clientY ? e.clientX : null, e.clientX || e.clientY ? e.clientY : null)
+  }
+  // El clic izquierdo no abre nada; Enter y Espacio (detail 0) sí, para quien usa el teclado.
+  const onClick = (e: React.MouseEvent) => {
+    if (e.detail !== 0) return
+    if (pos) setPos(null)
+    else openAt(null, null)
   }
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -317,12 +352,13 @@ function PersonMenu({ label, className, body, drag, children }: { label: string;
       <button
         ref={btn}
         className={className}
-        onClick={open}
+        onClick={onClick}
+        onContextMenu={onContextMenu}
         aria-haspopup="menu"
         aria-expanded={!!pos}
         aria-label={label}
         draggable={!!drag}
-        data-tip={drag ? 'Arrastralo a otro canal para moverlo' : undefined}
+        data-tip={drag ? 'Clic derecho: opciones. Arrastralo a otro canal para moverlo.' : 'Clic derecho: opciones'}
         onDragStart={drag ? (e) => (setPos(null), personDrag.start(drag, e)) : undefined}
         onDragEnd={drag ? () => personDrag.end() : undefined}
       >
@@ -335,7 +371,7 @@ function PersonMenu({ label, className, body, drag, children }: { label: string;
             className="menu person-menu"
             role="menu"
             onKeyDown={onKeyDown}
-            style={{ top: pos.top, left: pos.left, transform: pos.up ? 'translateY(-100%)' : undefined }}
+            style={place ?? { top: pos.top, left: pos.left, visibility: "hidden" }}
           >
             {children(() => setPos(null))}
           </div>,

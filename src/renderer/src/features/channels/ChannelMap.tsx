@@ -13,7 +13,7 @@ type Rect = { x: number; y: number; w: number; h: number }
 type Layout = Record<string, Pt> // centros normalizados (0..1)
 type Route = { pts: Pt[]; cum: number[]; total: number; hubIndex: number; to: string; start: number; duration: number }
 
-const CARD_W = 340
+const CARD_W = 372
 const CARD_H = 150
 const PAD = 14
 const HUB = 76
@@ -130,6 +130,8 @@ type Props = {
   isOwner: boolean
   onJoin: (c: Channel) => void
   onEdit: (c: Channel) => void
+  /** Abre el chat propio de un canal de voz. */
+  onChat: (c: Channel) => void
   onTravelEnd: () => void
   unread: (channelId: string) => UnreadCount
 }
@@ -395,6 +397,7 @@ export function ChannelMap(p: Props) {
       canEdit={p.isOwner}
       onJoin={() => join(c)}
       onEdit={() => p.onEdit(c)}
+      onChat={() => p.onChat(c)}
       unread={p.unread(c.id)}
     />
   )

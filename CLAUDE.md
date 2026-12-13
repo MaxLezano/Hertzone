@@ -112,14 +112,16 @@ supabase/functions   livekit-token, moderation, link-preview, storage-cleanup
 15. `20261222000000_channel_music`: borra los canales `musica`, `music_target` y su trigger; `channels.type` vuelve a `voz`|`texto`. Nueva regla `channels.allow_music` (con `grant update`; activada en los canales de tipo `musica`). `listen_channel` exige un canal de voz con `allow_music`.
   - Ojo: los permisos de update de `channels` son por columna; cada columna nueva editable necesita su `grant update (...)`.
 16. `20261223000000_voice_chat`: cada canal de voz tiene su chat (`messages_before_insert` ya no exige `type = 'texto'`; `unread_summary` cuenta todos los canales). Se quita la clase `musica` (pasa a `charla` con `allow_music`) y `channels_kind_check` queda en `charla`|`juego`|`afk`|`escenario`.
+17. `20261224000000_channel_chat_rule`: regla `channels.allow_chat` (por defecto true, con `grant update`); en silencio total nunca hay chat (el trigger de `messages` lo rechaza y `unread_summary` no cuenta esos canales). En el cliente, `hasVoiceChat()` en `useChannels.ts`.
+18. `20261225000000_custom_roles`: roles personalizados. Tabla `station_roles` (nombre, color, `position`, `perms text[]`, `is_default`; en Realtime, sólo lectura para miembros) y `server_members.role_id` (null = rol por defecto). Funciones `member_level`, `has_perm`, `can_act_on`, `can_act_with` (las usa `moderation`) y RPCs `create_role`, `update_role`, `delete_role`, `reorder_roles`, `set_member_role(server, user, role_id)`. Reemplaza y borra `has_rank`, `member_rank`, `can_moderate` y `role_rank`. Agrega el `grant update (icon_path)` que faltaba en `servers`.
 
 ## Reglas de negocio
 
-- **Rangos:** dueño 3 > admin 2 > moderador 1 > miembro 0. Sólo se actúa sobre rangos menores, y sólo se asignan roles por debajo del propio.
-  - **Admin:** canales, invitaciones, link, roles (hasta moderador), expulsar y vetar.
-  - **Moderador:** mover y desconectar de la voz, expulsar miembros, borrar mensajes ajenos.
-  - **Dueño:** además, editar y borrar la estación.
-  - En escenario y "sólo escuchar" hablan los moderadores o más.
+- **Roles (personalizados por estación):** el dueño (`servers.owner_id`) está arriba de todo y tiene todos los permisos. Cada estación tiene roles con posición (más alta = más poder) y permisos tildados; "Miembro" es el de por defecto (se renombra, no se borra). Las estaciones nuevas y las viejas arrancan con Miembro, Moderador y Admin.
+  - Permisos: `manage_station`, `manage_channels`, `invite`, `manage_roles`, `kick`, `ban`, `move_members`, `disconnect_members`, `delete_messages`, `mention_all`, `stage_speak`, `manage_sounds`. Catálogo y plantillas en `features/servers/roles.ts`.
+  - Sólo se actúa sobre gente con un rol más bajo, sólo se dan o editan roles por debajo del propio y sólo se dan permisos que uno tiene. Un rol nuevo queda justo arriba del de por defecto.
+  - Borrar la estación: sólo el dueño. En escenario y "sólo escuchar" hablan el dueño y los roles con `stage_speak` (lo decide `livekit-token`).
+  - En el cliente, `buildAccess()` (`roles.ts`) calcula nivel y permisos para mostrar u ocultar acciones; la base decide.
 - **Mover a alguien:** `moderation` con la acción `move`, que manda un `sendData` del servidor con el topic `hz-move`. El cliente sólo acepta datos sin participante remitente y se reconecta solo. `disconnect` usa `removeParticipant`.
 - **`livekit-token`:** rechaza canales de texto, aplica `user_limit` (409), modo silencio (sin publicar ni suscribirse) y fuentes permitidas (cámara/pantalla).
 - **Participantes de prueba:** viven en memoria/localStorage (`hertzone.demo.v1`), se mezclan con la gente real en Shell y se mueven, cambian de rol y expulsan localmente. No usar en producción.
@@ -176,8 +178,8 @@ Funciona:
 
 - Música en el canal de voz (en lugar de bots: Spotify no permite retransmitir y un bot de YouTube viola sus condiciones): regla "Permitir música" (`allow_music`) en el editor del canal. En esos canales, `ListenDock` aparece debajo del panel de gente durante la llamada, con cola de YouTube por canal. Cada cliente reproduce el embed de youtube-nocookie y cada 1 s corrige play/pausa y la posición si se desvía más de 2,5 s; al terminar (o si el video no permite embeber) pide `next`.
   - Controles: anterior (vuelve al principio: la cola borra lo que ya sonó), reproducir/pausar, siguiente y detener (pausa y vuelve a 0), sólo iconos en una fila. El embed va con `controls=0` (el título, el logo y el play de pausa los pone YouTube y no se pueden quitar).
-  - Cada uno: volumen (`settings.musicVolume`, arranca en 100; es el volumen del reproductor) y silencio propios (`listenMuted`) y "Ocultar" (`settings.listenHidden`), que desmonta el reproductor sólo para él; se vuelve a mostrar con "Música" en la cabecera de la llamada. "Desconectar" (`clear`) corta la música y vacía la cola para todos.
-  - Reglas de YouTube: el video mide 200 px de alto (mínimo visible) y nunca se oculta mientras suena; sin nada sonando el recuadro se colapsa. Los links de Spotify se rechazan con una explicación.
+  - Cada uno: volumen (`settings.musicVolume`, arranca en 100; es el volumen del reproductor) y silencio propios (`listenMuted`), "Ocultar" (`settings.listenMinimized`), que achica el recuadro a una fila con el volumen, el ojo para volver a mostrarlo y la X, y la X (`settings.listenHidden`), que desmonta el reproductor sólo para él; se vuelve a mostrar con "Música" en la cabecera de la llamada. "Desconectar" (`clear`) corta la música y vacía la cola para todos.
+  - Sólo audio (decisión del usuario, uso personal): el iframe de YouTube sigue montado con 200x200 px pero invisible (`opacity: 0`, contenedor de alto 0); no hay barra de progreso. Mientras carga, un spinner junto a "Lo puso X". Los links de Spotify se rechazan con una explicación.
   - Probado (2026-12-13) en llamada real con una cuenta: agregar, pausa, reanudar, avance automático, ocultar y volver a mostrar (retoma sincronizado), desconectar. Falta probar la sincronización entre dos personas.
 
 Ideas pendientes (preguntar al usuario la prioridad antes de empezar):

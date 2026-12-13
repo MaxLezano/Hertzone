@@ -224,7 +224,13 @@ export function Transmitter({ channelLabel, onTestAudio, onManageSounds }: Props
             <DeviceMenu kind="audioinput" label="Micrófono" onSettings={onTestAudio} />
           </div>
         )}
-        <button className={`tx-btn ${voice.deafened ? 'off' : ''}`} onClick={voice.toggleDeafen} aria-pressed={voice.deafened} data-tip="Ctrl+Shift+D">
+        <button
+          className={`tx-btn ${voice.deafened ? 'off' : ''}`}
+          onClick={voice.toggleDeafen}
+          disabled={voice.silent}
+          aria-pressed={voice.deafened}
+          data-tip={voice.silent ? 'En silencio total no se escucha nada' : 'Ctrl+Shift+D'}
+        >
           {voice.deafened ? <HeadphoneOff size={17} /> : <Headphones size={17} />} {voice.deafened ? 'Ensordecido' : 'Audio'}
         </button>
         </div>
