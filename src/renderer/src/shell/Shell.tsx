@@ -20,6 +20,7 @@ import { friendsApi } from '@/features/friends/friendsApi'
 import { FriendsDialog } from '@/features/friends/FriendsDialog'
 import { InviteDialog } from '@/features/servers/InviteDialog'
 import { SoundboardReceiver } from '@/features/soundboard/Soundboard'
+import { ListenDock } from '@/features/listen/ListenDock'
 import { usePresence, type Me } from '@/features/presence/usePresence'
 import { PeoplePanel, type PersonActions } from '@/features/presence/PeoplePanel'
 import { PersonDropProvider } from '@/features/presence/personDrag'
@@ -603,6 +604,7 @@ export function Shell({ session }: { session: Session }) {
 
       <main className="main">{main}</main>
 
+      <div className="side-col">
       <PeoplePanel
         members={selected ? members : []}
         online={selected ? online : []}
@@ -615,6 +617,8 @@ export function Shell({ session }: { session: Session }) {
         friendState={(id) => friends.stateOf.get(id)}
         canBefriend={(id) => !isDemoId(id)}
       />
+      {inCall && voice.channel && <ListenDock key={voice.channel.id} channelId={voice.channel.id} />}
+      </div>
 
       <Transmitter
         channelLabel={channelLabel}

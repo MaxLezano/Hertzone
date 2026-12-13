@@ -45,6 +45,7 @@ src/renderer/src/
   features/text      canal de texto: TextChannelView, useMessages, messagesApi (subida XHR con progreso), Embeds (YouTube, visor)
   features/friends   amistades: friendsApi, useFriends, FriendsDialog (barra superior > Amigos)
   features/soundboard botonera: clip (decodifica y pasa a WAV mono 24 kHz, máx. 6 s, RMS limitado), soundApi, useSounds, player, Soundboard (botón, receptor y sección de ajustes)
+  features/listen    escuchar juntos: listenApi, useListen (estado + reloj del servidor), youtubePlayer (control del iframe por postMessage), ListenDock
   features/presence  presencia, PeoplePanel (roles, menú por persona), personDrag (arrastrar gente entre canales)
   features/voice     VoiceSession (Room de LiveKit), VoiceStage/ParticipantTile, compartir pantalla, audio del sistema (worklet)
   features/settings  ajustes unificados (Vos + Estación), settingsStore (localStorage)
@@ -106,6 +107,7 @@ supabase/functions   livekit-token, moderation, link-preview, storage-cleanup
 10. `20261217000000_mod_delete_rank`: los moderadores sólo borran mensajes y adjuntos de rangos menores.
 11. `20261218000000_friends`: tabla `friendships` (una por pareja, `pending`|`accepted`, en Realtime), RPCs `my_friends`, `send_friend_request` (por id si comparten estación o por correo; si ya había una solicitud inversa, acepta), `respond_friend_request`, `remove_friend`, `friends_for_server` (estado `member`|`invited`|`none`) e `invite_friend_to_server` (reusa `invite_to_server`, el correo no llega al cliente); perfiles visibles entre amigos y solicitudes. `servers.icon_path` + bucket público `station-icons` (`<server_id>/<uuid>.webp`, 1 MB, sólo el dueño sube/borra).
 12. `20261219000000_soundboard`: tabla `station_sounds` (máx. 48 por estación por trigger, 6 s, en Realtime; leen y agregan miembros, borran autor o admins) y bucket privado `station-sounds` (`<server_id>/<uuid>.wav`, sólo `audio/wav`, 512 KB), con `folder_server(name)` para las políticas.
+13. `20261220000000_listen_together`: `listen_queue` (máx. 50 por canal, 10 por minuto por persona) y `listen_state` (`current_id`, `playing`, `offset_sec`, `anchor_at`; posición = offset + (now - anchor) si suena), ambas en Realtime y de sólo lectura para miembros. RPCs `listen_add`, `listen_control` (`play`, `pause`, `seek`, `next` con el id esperado para que avance una sola vez, `remove`, `clear`) y `server_now`.
 
 ## Reglas de negocio
 
@@ -164,6 +166,7 @@ Funciona:
 
 - Botonera: botón "Sonidos" en la barra inferior (estación de la llamada) y Ajustes > Estación > Botonera (subir con recorte, escuchar, borrar). Se dispara con `publishData` topic `hz-sound` (`{ id }`); `SoundboardReceiver` (en Shell) sólo acepta datos de participantes, ids de la estación y 1 cada ~1,5 s por persona; no suena ensordecido ni en silencio, y respeta el volumen por persona. Ajustes > Sonidos: `settings.soundboard` y `soundboardVolume`. La tarjeta del que lo mandó muestra el nombre. Los límites son del cliente.
 
+- Escuchar juntos (en lugar de bots de música: Spotify no permite retransmitir y un bot de YouTube viola sus condiciones): `ListenDock` debajo del panel de gente durante la llamada, cola de YouTube por canal de voz. Cada cliente reproduce el embed de youtube-nocookie y cada 1 s corrige play/pausa y la posición si se desvía más de 2,5 s; al terminar (o si el video no permite embeber) pide `next`. El iframe nunca se desmonta mientras dura la llamada (ocultar el video sólo lo colapsa). Volumen y silencio locales (`settings.listenVolume`, `listenMuted`, `listenShowVideo`). Los links de Spotify se rechazan con una explicación. Sin probar todavía en llamada real ni empaquetado (`origin` en `file://`).
+
 Ideas pendientes (preguntar al usuario la prioridad antes de empezar):
 - Migrar a un LiveKit propio en un VPS cuando haga falta (sólo cambian la URL y las claves).
-- Bots de música: escuchar música de Spotify y YouTube en el canal de voz.

@@ -19,6 +19,10 @@ export type Settings = {
   /** Escuchar la botonera de la estación en las llamadas. */
   soundboard: boolean
   soundboardVolume: number
+  /** Escuchar juntos: volumen local (0-100), silenciado para mí y si se ve el video. */
+  listenVolume: number
+  listenMuted: boolean
+  listenShowVideo: boolean
   screenQuality: ScreenQuality
   shareSystemAudio: boolean
   globalShortcuts: boolean
@@ -59,6 +63,9 @@ const DEFAULTS: Settings = {
   soundVolume: 0.6,
   soundboard: true,
   soundboardVolume: 0.7,
+  listenVolume: 40,
+  listenMuted: false,
+  listenShowVideo: true,
   screenQuality: 'nitido',
   shareSystemAudio: true,
   globalShortcuts: true,
