@@ -112,11 +112,12 @@
 /* Escuchar juntos (debajo del panel de gente) */
 .btn.xs { height: 1.625rem; padding: 0 0.5rem; gap: 0.3rem; font-size: 0.6875rem; border-radius: var(--r-sm); }
 .input.sm { height: 1.875rem; padding: 0 0.6rem; font-size: 0.8125rem; }
-.listen-dock { flex-shrink: 0; display: flex; flex-direction: column; gap: 0.5rem; max-height: 62%; overflow-y: auto; padding: 0.75rem; border-top: 1px solid var(--line); background: var(--bg-1); }
+.listen-dock { flex-shrink: 0; display: flex; flex-direction: column; gap: 0.5rem; max-height: 75%; overflow-y: auto; padding: 0.75rem; border-top: 1px solid var(--line); background: var(--bg-1); }
 .listen-dock.active { background: var(--bg-2); }
 .listen-head { display: flex; align-items: center; gap: 0.4rem; min-height: 1.625rem; }
-.listen-video { position: relative; aspect-ratio: 16 / 9; border-radius: var(--r-sm); overflow: hidden; background: #000; }
-.listen-video.collapsed { aspect-ratio: auto; height: 0; }
+/* 200 px de alto: el mínimo visible que pide YouTube (en la columna el video queda con franjas). */
+.listen-video { position: relative; height: 200px; border-radius: var(--r-sm); overflow: hidden; background: #000; }
+.listen-video.collapsed { height: 0; }
 .listen-video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .listen-video-wait { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.5); }
 .listen-now { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
@@ -125,10 +126,19 @@
 .listen-progress { display: flex; align-items: center; gap: 0.5rem; }
 .listen-progress input { flex: 1; min-width: 0; }
 .listen-progress .mono { flex-shrink: 0; font-variant-numeric: tabular-nums; }
-.listen-controls { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.listen-transport { display: flex; justify-content: center; align-items: center; gap: 0.75rem; padding: 0.15rem 0; }
+.listen-transport .icon-btn { display: grid; place-items: center; padding: 0; width: 2.125rem; height: 2.125rem; border-radius: 50%; color: var(--text-2); }
+.listen-transport .icon-btn:hover:not(:disabled) { background: var(--bg-3); color: var(--text); }
+.listen-transport .icon-btn svg { stroke-linejoin: round; }
+.listen-transport .icon-btn.main { width: 2.625rem; height: 2.625rem; background: var(--text); color: var(--bg-0); }
+.listen-transport .icon-btn.main:hover:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+.listen-transport .icon-btn.main .lucide-play { margin-left: 2px; }
+.listen-transport .icon-btn.main .spinner { border-color: color-mix(in srgb, var(--bg-0) 30%, transparent); border-top-color: var(--bg-0); }
+.listen-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; padding-top: 0.45rem; border-top: 1px solid var(--line); }
+.listen-volume-n { width: 1.6rem; text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .listen-volume { display: flex; align-items: center; gap: 0.4rem; }
 .listen-volume input { flex: 1; min-width: 0; }
-.listen-volume .btn { flex-shrink: 0; min-width: 8.5rem; justify-content: flex-start; }
+.listen-volume .icon-btn { flex-shrink: 0; }
 .listen-add { display: flex; flex-direction: column; gap: 0.3rem; }
 .listen-add .input { flex: 1; min-width: 0; }
 .listen-queue { display: flex; flex-direction: column; gap: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }

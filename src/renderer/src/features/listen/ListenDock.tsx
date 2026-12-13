@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, ChevronUp, Eye, EyeOff, ListMusic, Pause, Play, Plus, SkipForward, Trash2, Volume2, VolumeX, X } from 'lucide-react'
+import { ChevronDown, ChevronUp, EyeOff, ListMusic, Pause, Play, Plus, Power, SkipBack, SkipForward, Square, Volume2, VolumeX, X } from 'lucide-react'
 import { useFeedback } from '@/shared/ui/feedback'
 import { Skeleton } from '@/shared/ui/Skeleton'
 import { errorMessage } from '@/shared/errors'
@@ -17,9 +17,10 @@ const PLAYER_ERRORS: Record<number, string> = {
 }
 
 /**
- * Escuchar juntos: cola de YouTube compartida por el canal de voz. Cada uno reproduce el video en
- * su PC y se mantiene sincronizado con el estado del servidor. Vive debajo del panel de gente para
- * seguir sonando aunque se cambie de vista.
+ * Música del canal de voz (si el canal la permite): cola de YouTube compartida. Cada uno reproduce el
+ * video en su PC, sincronizado con el estado del servidor, con su propio volumen. Vive debajo del
+ * panel de gente para seguir sonando aunque se cambie de vista. "Ocultar" la apaga sólo para mí
+ * (se desmonta el reproductor); "Desconectar" la corta para todos.
  */
 export function ListenDock({ channelId }: { channelId: string }) {
   const { toast } = useFeedback()
@@ -44,6 +45,20 @@ export function ListenDock({ channelId }: { channelId: string }) {
     setBusy(key)
     try {
       await listenApi.control(channelId, action, opts)
+      await reload()
+    } catch (e) {
+      toast(errorMessage(e), 'error')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  /** Detener: pausa y vuelve al principio del tema (la cola queda igual). */
+  const stop = async () => {
+    setBusy('stop')
+    try {
+      await listenApi.control(channelId, 'pause')
+      await listenApi.control(channelId, 'seek', { value: 0 })
       await reload()
     } catch (e) {
       toast(errorMessage(e), 'error')
@@ -83,9 +98,9 @@ export function ListenDock({ channelId }: { channelId: string }) {
   useEffect(() => {
     const b = bridge.current
     if (!b || !ready) return
-    b.command('setVolume', settings.listenVolume)
+    b.command('setVolume', settings.musicVolume)
     b.command(settings.listenMuted ? 'mute' : 'unMute')
-  }, [ready, settings.listenVolume, settings.listenMuted])
+  }, [ready, settings.musicVolume, settings.listenMuted])
 
   // Sincronización con el estado compartido.
   useEffect(() => {
@@ -185,20 +200,15 @@ export function ListenDock({ channelId }: { channelId: string }) {
     <section className={`listen-dock ${current ? 'active' : ''}`} aria-label="Escuchar juntos">
       <div className="listen-head">
         <ListMusic size={14} className={state?.playing ? 'on-air' : 'faint'} />
-        <span className="label grow">Escuchar juntos</span>
-        {current && (
-          <button
-            className="btn ghost xs"
-            onClick={() => settingsStore.set({ listenShowVideo: !settings.listenShowVideo })}
-            aria-pressed={!settings.listenShowVideo}
-          >
-            {settings.listenShowVideo ? <EyeOff size={13} /> : <Eye size={13} />} {settings.listenShowVideo ? 'Ocultar video' : 'Ver video'}
-          </button>
-        )}
+        <span className="label grow">Música</span>
+        <button className="btn ghost xs" onClick={() => settingsStore.set({ listenHidden: true })} data-tip="Deja de sonar sólo para vos">
+          <EyeOff size={13} /> Ocultar
+        </button>
       </div>
 
-      {/* El iframe nunca se desmonta mientras dura la llamada: así la música no se corta. */}
-      <div className={`listen-video ${current && settings.listenShowVideo ? '' : 'collapsed'}`}>
+      {/* Mientras está a la vista, el iframe no se desmonta: así la música no se corta al cambiar de vista.
+          Sin nada sonando se colapsa (no hay video que mostrar). */}
+      <div className={`listen-video ${current ? '' : 'collapsed'}`}>
         {src && (
           <iframe
             ref={frameRef}
@@ -207,7 +217,7 @@ export function ListenDock({ channelId }: { channelId: string }) {
             allow="autoplay; encrypted-media"
             referrerPolicy="strict-origin-when-cross-origin"
             onLoad={() => bridge.current?.connect()}
-            tabIndex={current && settings.listenShowVideo ? 0 : -1}
+            tabIndex={current ? 0 : -1}
           />
         )}
         {current && !ready && <div className="listen-video-wait"><span className="spinner" /></div>}
@@ -225,7 +235,7 @@ export function ListenDock({ channelId }: { channelId: string }) {
         </div>
       ) : !current ? (
         <>
-          <p className="faint tiny">Poné música de YouTube y la escuchan todos los del canal, sincronizada.</p>
+          <p className="faint tiny">Pegá un link de YouTube y lo escuchan todos los del canal, sincronizado.</p>
           {addForm}
         </>
       ) : (
@@ -245,7 +255,7 @@ export function ListenDock({ channelId }: { channelId: string }) {
                 min={0}
                 max={Math.max(1, duration)}
                 step={1}
-                value={Math.min(now, Math.max(1, duration))}
+                value={duration ? Math.min(now, duration) : 0}
                 disabled={!duration || !!busy}
                 aria-label="Posición del video"
                 onChange={(e) => setSeekDrag(Number(e.target.value))}
@@ -258,41 +268,55 @@ export function ListenDock({ channelId }: { channelId: string }) {
               </span>
             </div>
           )}
-          <div className="listen-controls">
-            {state?.playing ? (
-              <button className="btn sm" disabled={!!busy} onClick={() => void run('toggle', 'pause')}>
-                {busy === 'toggle' ? <span className="spinner" /> : <Pause size={14} />} Pausar
-              </button>
-            ) : (
-              <button className="btn sm" disabled={!!busy} onClick={() => void run('toggle', 'play')}>
-                {busy === 'toggle' ? <span className="spinner" /> : <Play size={14} />} Reanudar
-              </button>
-            )}
-            <button className="btn sm" disabled={!!busy} onClick={() => void run('next', 'next', { item: current.id })}>
-              {busy === 'next' ? <span className="spinner" /> : <SkipForward size={14} />} Siguiente
+          <div className="listen-transport" role="group" aria-label="Controles de la música">
+            <button className="icon-btn" disabled={!!busy} onClick={() => void run('restart', 'seek', { value: 0 })} aria-label="Anterior (volver al principio)" data-tip="Volver al principio">
+              {busy === 'restart' ? <span className="spinner" /> : <SkipBack size={16} fill="currentColor" />}
             </button>
-            <button className="btn ghost sm" onClick={() => setQueueOpen((v) => !v)} aria-expanded={queueOpen}>
-              {queueOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />} Cola · {upcoming.length}
+            <button
+              className="icon-btn main"
+              disabled={!!busy}
+              onClick={() => void run('toggle', state?.playing ? 'pause' : 'play')}
+              aria-label={state?.playing ? 'Pausar' : 'Reproducir'}
+              data-tip={state?.playing ? 'Pausar' : 'Reproducir'}
+            >
+              {busy === 'toggle' ? <span className="spinner" /> : state?.playing ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}
+            </button>
+            <button className="icon-btn" disabled={!!busy} onClick={() => void run('next', 'next', { item: current.id })} aria-label="Siguiente" data-tip="Siguiente">
+              {busy === 'next' ? <span className="spinner" /> : <SkipForward size={16} fill="currentColor" />}
+            </button>
+            <button className="icon-btn" disabled={!!busy} onClick={() => void stop()} aria-label="Detener" data-tip="Detener (vuelve al principio)">
+              {busy === 'stop' ? <span className="spinner" /> : <Square size={13} fill="currentColor" />}
             </button>
           </div>
           <div className="listen-volume">
             <button
-              className="btn ghost xs"
+              className="icon-btn"
               onClick={() => settingsStore.set({ listenMuted: !settings.listenMuted })}
               aria-pressed={settings.listenMuted}
+              aria-label={settings.listenMuted ? 'Volver a escuchar' : 'Silenciar para vos'}
+              data-tip={settings.listenMuted ? 'Volver a escuchar' : 'Silenciar para vos'}
             >
-              {settings.listenMuted ? <VolumeX size={13} /> : <Volume2 size={13} />} {settings.listenMuted ? 'Silenciado para vos' : 'Volumen'}
+              {settings.listenMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
             </button>
             <input
               type="range"
               min={0}
               max={100}
               step={1}
-              value={settings.listenVolume}
+              value={settings.musicVolume}
               disabled={settings.listenMuted}
               aria-label="Volumen de la música para vos"
-              onChange={(e) => settingsStore.set({ listenVolume: Number(e.target.value) })}
+              onChange={(e) => settingsStore.set({ musicVolume: Number(e.target.value) })}
             />
+            <span className="mono tiny faint listen-volume-n">{settings.listenMuted ? '--' : settings.musicVolume}</span>
+          </div>
+          <div className="listen-foot">
+            <button className="btn ghost sm" onClick={() => setQueueOpen((v) => !v)} aria-expanded={queueOpen}>
+              <ListMusic size={14} /> Cola · {upcoming.length} {queueOpen ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+            </button>
+            <button className="btn ghost sm danger" disabled={!!busy} onClick={() => void run('clear', 'clear')} data-tip="Corta la música y vacía la cola para todos">
+              {busy === 'clear' ? <span className="spinner" /> : <Power size={14} />} Desconectar
+            </button>
           </div>
           {queueOpen && (
             <div className="listen-queue">
@@ -311,9 +335,6 @@ export function ListenDock({ channelId }: { channelId: string }) {
                   ))}
                 </ol>
               )}
-              <button className="btn ghost xs danger" disabled={!!busy} onClick={() => void run('clear', 'clear')}>
-                {busy === 'clear' ? <span className="spinner" /> : <Trash2 size={12} />} Cortar la música y vaciar la cola
-              </button>
             </div>
           )}
         </>

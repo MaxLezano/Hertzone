@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { useParticipants } from '@livekit/components-react'
-import { Link2, MessageSquare, Network, Plus, Radio, RefreshCw, Users } from 'lucide-react'
+import { Link2, ListMusic, MessageSquare, Network, Plus, Radio, RefreshCw, Users } from 'lucide-react'
 import { signOut } from '@/features/auth/signInWithGoogle'
 import { useServers } from '@/features/servers/useServers'
 import { useMembers } from '@/features/servers/useMembers'
@@ -28,7 +28,7 @@ import { TextChannelView } from '@/features/text/TextChannelView'
 import { ConnectionBanner } from './ConnectionBanner'
 import { MentionsInbox } from '@/features/text/MentionsInbox'
 import { AudioCheckDialog } from '@/features/voice/AudioCheckDialog'
-import { settingsStore } from '@/features/settings/settingsStore'
+import { settingsStore, useSettings } from '@/features/settings/settingsStore'
 import { useUnread } from '@/features/text/useUnread'
 import type { Message } from '@/features/text/messagesApi'
 import { demoPeople, demoStore, isDemoId, useDemo } from '@/features/dev/demo'
@@ -58,12 +58,15 @@ function CallHeader({
   label,
   extra = 0,
   onMap,
-  chat
+  chat,
+  music
 }: {
   label: string
   extra?: number
   onMap: () => void
   chat?: { open: boolean; unread: number; onToggle: () => void }
+  /** El canal permite música: mostrarla u ocultarla para mí. */
+  music?: { on: boolean; onToggle: () => void }
 }) {
   const count = useParticipants().length + extra
   return (
@@ -79,6 +82,11 @@ function CallHeader({
           {!chat.open && chat.unread > 0 && <span className="count-badge">{chat.unread > 99 ? '99+' : chat.unread}</span>}
         </button>
       )}
+      {music && (
+        <button className={`btn sm ${music.on ? '' : 'ghost'}`} onClick={music.onToggle} aria-pressed={music.on}>
+          <ListMusic size={14} /> {music.on ? 'Ocultar música' : 'Música'}
+        </button>
+      )}
       <button className="btn ghost sm" onClick={onMap}>
         <Network size={14} /> Ver mapa
       </button>
@@ -89,6 +97,7 @@ function CallHeader({
 export function Shell({ session }: { session: Session }) {
   const { toast, confirm } = useFeedback()
   const voice = useVoice()
+  const settings = useSettings()
   const meta = session.user.user_metadata
   const email = session.user.email ?? ''
   const me: Me = useMemo(
@@ -401,6 +410,9 @@ export function Shell({ session }: { session: Session }) {
     ? `${voiceIndex >= 0 ? `${channelNumber(voiceIndex)} ` : ''}${voice.channel.name}`
     : null
   const inCall = !!voice.room && !!voice.channel
+  // La regla puede cambiar durante la llamada: si es de la estación que miro, manda la lista al día.
+  const callAllowsMusic = !!voice.channel && (channels.find((c) => c.id === voice.channel!.id) ?? voice.channel).allow_music
+  const showMusic = inCall && callAllowsMusic && !settings.listenHidden
   const watchingCall = inCall && selected?.id === voiceServerId
   const connectingId = voice.status === 'connecting' ? voice.channel?.id ?? null : null
   const editorIndex = editor?.channel ? channels.findIndex((c) => c.id === editor.channel!.id) : channels.length
@@ -467,6 +479,7 @@ export function Shell({ session }: { session: Session }) {
           label={channelLabel}
           extra={demoInCall.length}
           onMap={() => setCallView('map')}
+          music={callAllowsMusic ? { on: !settings.listenHidden, onToggle: () => settingsStore.set({ listenHidden: !settings.listenHidden }) } : undefined}
           chat={
             textChannels.length > 0
               ? {
@@ -626,7 +639,7 @@ export function Shell({ session }: { session: Session }) {
         friendState={(id) => friends.stateOf.get(id)}
         canBefriend={(id) => !isDemoId(id)}
       />
-      {inCall && voice.channel && <ListenDock key={voice.channel.id} channelId={voice.channel.id} />}
+      {showMusic && <ListenDock key={voice.channel!.id} channelId={voice.channel!.id} />}
       </div>
 
       <Transmitter

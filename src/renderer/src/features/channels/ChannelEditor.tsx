@@ -30,7 +30,8 @@ export function ChannelEditor({ channel, serverId, index, canDelete, onSave, onD
     join_muted: channel?.join_muted ?? false,
     quiet: channel?.quiet ?? false,
     allow_camera: channel?.allow_camera ?? true,
-    allow_screen: channel?.allow_screen ?? true
+    allow_screen: channel?.allow_screen ?? true,
+    allow_music: channel?.allow_music ?? false
   })
   const [type, setType] = useState<ChannelType>(channel?.type ?? 'voz')
   const isText = type === 'texto'
@@ -88,7 +89,7 @@ export function ChannelEditor({ channel, serverId, index, canDelete, onSave, onD
 
         <form className="sheet-body" id="channel-form" onSubmit={(e) => (e.preventDefault(), void run('save', () => onSave({
               ...draft,
-              ...(draft.voice_mode === 'silencio' ? { join_muted: true, allow_camera: false, allow_screen: false } : {}),
+              ...(draft.voice_mode === 'silencio' ? { join_muted: true, allow_camera: false, allow_screen: false, allow_music: false } : {}),
               ...(channel ? {} : { type }),
               name: draft.name.trim(),
               description: draft.description?.trim() || null
@@ -208,7 +209,8 @@ export function ChannelEditor({ channel, serverId, index, canDelete, onSave, onD
                   ['join_muted', 'Entrar silenciado', 'El micrófono arranca apagado al entrar.'],
                   ['quiet', 'Sin sonidos de aviso', 'No suenan entradas ni salidas de gente.'],
                   ['allow_camera', 'Permitir cámara', 'Si se apaga, nadie puede encender la cámara acá.'],
-                  ['allow_screen', 'Permitir compartir pantalla', 'Si se apaga, nadie puede compartir pantalla acá.']
+                  ['allow_screen', 'Permitir compartir pantalla', 'Si se apaga, nadie puede compartir pantalla acá.'],
+                  ['allow_music', 'Permitir música', 'Cualquiera en el canal pone música de YouTube. Cada uno la apaga o le baja el volumen para sí.']
                 ] as const
               ).map(([key, title, hint]) => {
                 const forced = draft.voice_mode === 'silencio' && key !== 'quiet'

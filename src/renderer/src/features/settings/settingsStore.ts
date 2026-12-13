@@ -20,9 +20,11 @@ export type Settings = {
   soundboard: boolean
   soundboardVolume: number
   /** Escuchar juntos: volumen local (0-100), silenciado para mí y si se ve el video. */
-  listenVolume: number
+  /** Volumen de la música para mí (0 a 100). Nombre nuevo para que todos arranquen en 100. */
+  musicVolume: number
   listenMuted: boolean
-  listenShowVideo: boolean
+  /** Música apagada para mí (no la escucho ni veo el reproductor). */
+  listenHidden: boolean
   screenQuality: ScreenQuality
   shareSystemAudio: boolean
   globalShortcuts: boolean
@@ -63,9 +65,9 @@ const DEFAULTS: Settings = {
   soundVolume: 0.6,
   soundboard: true,
   soundboardVolume: 0.7,
-  listenVolume: 40,
+  musicVolume: 100,
   listenMuted: false,
-  listenShowVideo: true,
+  listenHidden: false,
   screenQuality: 'nitido',
   shareSystemAudio: true,
   globalShortcuts: true,

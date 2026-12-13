@@ -14,6 +14,12 @@ export function embedUrl(videoId: string, start: number): string {
     rel: '0',
     modestbranding: '1',
     playsinline: '1',
+    // Sin la barra de controles de YouTube: se maneja desde la app. El título y el logo los pone
+    // YouTube y no se pueden quitar.
+    controls: '0',
+    disablekb: '1',
+    fs: '0',
+    iv_load_policy: '3',
     start: String(Math.floor(start))
   })
   if (location.origin.startsWith('http')) params.set('origin', location.origin)

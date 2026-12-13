@@ -18,10 +18,10 @@ export type Channel = {
 } & ChannelRules
 
 export type ChannelPatch = Partial<
-  Pick<Channel, 'name' | 'kind' | 'icon' | 'color' | 'description' | 'user_limit' | 'voice_mode' | 'join_muted' | 'quiet' | 'allow_camera' | 'allow_screen'>
+  Pick<Channel, 'name' | 'kind' | 'icon' | 'color' | 'description' | 'user_limit' | 'voice_mode' | 'join_muted' | 'quiet' | 'allow_camera' | 'allow_screen' | 'allow_music'>
 >
 
-export const CHANNEL_COLUMNS = 'id,server_id,type,name,kind,icon,color,description,user_limit,voice_mode,position,join_muted,quiet,allow_camera,allow_screen'
+export const CHANNEL_COLUMNS = 'id,server_id,type,name,kind,icon,color,description,user_limit,voice_mode,position,join_muted,quiet,allow_camera,allow_screen,allow_music'
 
 export function useChannels(serverId: string | null) {
   const [channels, setChannels] = useState<Channel[]>([])
