@@ -234,7 +234,7 @@ function ChannelGroup({ channel, count, children }: { channel: Channel; count: n
   return (
     <div className={`people-group ${drop.active ? 'drop-ok' : ''} ${drop.over ? 'drop-over' : ''}`} {...drop.props}>
       {children}
-      {count === 0 && <p className="faint tiny drop-empty">Suelta aquí para mover</p>}
+      {count === 0 && <p className="faint tiny drop-empty">Soltá acá para mover</p>}
     </div>
   )
 }
@@ -297,7 +297,7 @@ function PersonMenu({ label, className, body, drag, children }: { label: string;
         aria-expanded={!!pos}
         aria-label={label}
         draggable={!!drag}
-        data-tip={drag ? 'Arrastra a otro canal para moverlo' : undefined}
+        data-tip={drag ? 'Arrastralo a otro canal para moverlo' : undefined}
         onDragStart={drag ? (e) => (setPos(null), personDrag.start(drag, e)) : undefined}
         onDragEnd={drag ? () => personDrag.end() : undefined}
       >

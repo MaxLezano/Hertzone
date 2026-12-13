@@ -45,7 +45,7 @@ src/renderer/src/
   features/text      canal de texto: TextChannelView, useMessages, messagesApi (subida XHR con progreso), Embeds (YouTube, visor)
   features/presence  presencia, PeoplePanel (roles, menú por persona), personDrag (arrastrar gente entre canales)
   features/voice     VoiceSession (Room de LiveKit), VoiceStage/ParticipantTile, compartir pantalla, audio del sistema (worklet)
-  features/settings  ajustes unificados (Tú + Estación), settingsStore (localStorage)
+  features/settings  ajustes unificados (Vos + Estación), settingsStore (localStorage)
   features/update    autoactualización: useUpdate, UpdateButton (barra superior), UpdateStatus (Ajustes > Acerca de)
   features/dev       participantes de prueba (sólo en import.meta.env.DEV)
   shared/            supabase, errors (errorMessage en español), sound (sintetizador WebAudio), ui
@@ -150,7 +150,8 @@ Funciona:
   - Al desmontarse `VoiceProvider` (sesión cerrada) se corta la llamada; al cambiar de canal se pide el token antes de dejar el anterior (canal lleno = seguís donde estabas).
   - Error al cargar estaciones muestra "Reintentar"; tema Papel usa `--accent-text` (`:root[data-theme=papel]`).
 - Agregado tras la revisión: pulsar para hablar global con tecla configurable (Ajustes > Atajos, `settings.pttKey`), aviso flotante de conexión (`ConnectionBanner`), chat lateral dentro de la llamada, prueba de audio antes de la primera llamada (`AudioCheckDialog`, `settings.audioChecked`), volumen por persona para todos desde el panel de gente, bandeja de menciones (`MentionsInbox`), vista automática "quien habla" desde 7 tarjetas, separadores del chat con estilo de dial.
-- Pendientes de la revisión (no críticos): voseo en todos los textos (gran parte sigue en "tú"), botones de la barra inferior sin texto bajo 1240 px, acciones de mensajes con teclado, subidas cancelables, re-render del chat por tecla, huecos SSRF menores en `link-preview`, presencia que confía en `payload.userId`.
+- Textos en voseo en toda la app y en las edge functions. Los mensajes de las funciones SQL siguen en "tú" en la base; `errorMessage` (`shared/errors.ts`) los traduce a voseo.
+- Pendientes de la revisión (no críticos): botones de la barra inferior sin texto bajo 1240 px, acciones de mensajes con teclado, subidas cancelables, re-render del chat por tecla, huecos SSRF menores en `link-preview`, presencia que confía en `payload.userId`.
 
 Ideas pendientes (preguntar al usuario la prioridad antes de empezar):
 - Migrar a un LiveKit propio en un VPS cuando haga falta (sólo cambian la URL y las claves).

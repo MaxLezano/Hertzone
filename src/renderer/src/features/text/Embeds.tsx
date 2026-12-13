@@ -359,7 +359,7 @@ export function Lightbox({ zoom, onClose }: { zoom: Zoom; onClose: () => void })
           }
         />
       </div>
-      <div className="lightbox-hint faint tiny">Rueda para hacer zoom · arrastra para mover · doble clic para acercar o ver completa</div>
+      <div className="lightbox-hint faint tiny">Rueda para hacer zoom · arrastrá para mover · doble clic para acercar o ver completa</div>
     </div>,
     document.body
   )

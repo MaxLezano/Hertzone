@@ -36,7 +36,7 @@ Deno.serve(async (req) => {
     .select('*, servers(owner_id)')
     .eq('id', roomId)
     .maybeSingle()
-  if (!channel) return json({ error: 'No eres miembro del servidor de este canal' }, 403)
+  if (!channel) return json({ error: 'No sos miembro de la estación de este canal' }, 403)
   if (channel.type === 'texto') return json({ error: 'Ese canal es de texto' }, 400)
 
   const apiKey = Deno.env.get('LIVEKIT_API_KEY')!

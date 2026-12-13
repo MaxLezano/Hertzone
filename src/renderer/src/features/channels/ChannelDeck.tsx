@@ -147,7 +147,7 @@ function Preset({ c, i, p }: { c: Channel; i: number; p: StripProps }) {
       {c.name}
       {p.connectingId === c.id && <span className="spinner" />}
       {current ? (
-        <span className="on-air">{isText ? 'Abierto' : 'Aquí'}</span>
+        <span className="on-air">{isText ? 'Abierto' : 'Acá'}</span>
       ) : isText ? (
         <UnreadBadges unread={p.unread(c.id)} compact />
       ) : (

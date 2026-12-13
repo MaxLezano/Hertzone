@@ -60,7 +60,7 @@ export function LoginScreen() {
         </div>
         <div className="stack" style={{ gap: 28 }}>
           <Emblem size={200} mode={busy ? 'tuning' : 'idle'} />
-          <h1>Habla con tu grupo, sin vueltas.</h1>
+          <h1>Hablá con tu grupo, sin vueltas.</h1>
           <div className="login-features">
             <div><Radio size={16} /> Canales de voz con reglas propias: charla, juego, música, escenario</div>
             <div><Monitor size={16} /> Pantalla compartida hasta 1080p a 60 fps</div>
@@ -73,7 +73,7 @@ export function LoginScreen() {
         <div className="login-card">
           <div>
             <h2 style={{ fontSize: '1.6rem' }}>Entrar</h2>
-            <p className="muted" style={{ marginTop: 6 }}>Usa tu cuenta de Google para acceder a tus estaciones.</p>
+            <p className="muted" style={{ marginTop: 6 }}>Usá tu cuenta de Google para acceder a tus estaciones.</p>
           </div>
           <button className="btn lg block google-btn" onClick={() => void login()} disabled={busy}>
             {busy ? <span className="spinner" /> : <GoogleMark />}

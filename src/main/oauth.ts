@@ -42,7 +42,7 @@ export function startOAuthCallbackServer(): { ready: Promise<void>; code: Promis
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" })
       res.end(
         value
-          ? page('Listo', 'Ya puedes cerrar esta pestaña y volver a Hertzone.')
+          ? page('Listo', 'Ya podés cerrar esta pestaña y volver a Hertzone.')
           : page('No se pudo iniciar sesión', error ?? 'Falta el código de autorización.')
       )
       finish(value ? null : new Error(error ?? 'Login cancelado'), value)
@@ -60,7 +60,7 @@ export function startOAuthCallbackServer(): { ready: Promise<void>; code: Promis
     server.on('error', (e: NodeJS.ErrnoException) => {
       const err =
         e.code === 'EADDRINUSE'
-          ? new Error(`El puerto ${PORT} está ocupado por otro programa. Ciérralo e inténtalo de nuevo.`)
+          ? new Error(`El puerto ${PORT} está ocupado por otro programa. Cerralo y probá de nuevo.`)
           : e
       rejectReady(err)
       finish(err)

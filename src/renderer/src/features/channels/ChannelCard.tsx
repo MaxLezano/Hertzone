@@ -74,7 +74,7 @@ export function ChannelCard({ channel, index, occupants, current, connecting, ca
       aria-label={`${channelNumber(index)} ${channel.name}`}
       {...drop.props}
     >
-      {drop.over && <div className="drop-label">Mover aquí</div>}
+      {drop.over && <div className="drop-label">Mover acá</div>}
       <div className="ch-head">
         <span className="mono faint">{channelNumber(index)}</span>
         <span className="ch-kind">
@@ -107,7 +107,7 @@ export function ChannelCard({ channel, index, occupants, current, connecting, ca
       </div>
       <div className="ch-foot">
         {current ? (
-          <span className="chip live">Estás aquí</span>
+          <span className="chip live">Estás acá</span>
         ) : connecting ? (
           <span className="chip accent ch-connecting" role="status">
             <span className="spinner" /> Conectando

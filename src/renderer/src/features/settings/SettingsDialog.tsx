@@ -67,7 +67,7 @@ export function SettingsDialog(p: Props) {
     <div className="modal-backdrop" onMouseDown={(e) => e.target === e.currentTarget && p.onClose()}>
       <div className="settings" role="dialog" aria-modal="true" aria-label="Ajustes" onKeyDown={trapFocus}>
         <nav className="settings-nav" aria-label="Secciones de ajustes">
-          <span className="label">Tú</span>
+          <span className="label">Vos</span>
           {PERSONAL.map(item)}
           {p.server && (
             <>

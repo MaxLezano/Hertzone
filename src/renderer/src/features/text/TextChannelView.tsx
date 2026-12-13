@@ -382,7 +382,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
   const saveEdit = async (m: Message, typed: string) => {
     const body = encodeMentions(typed.trim(), editTargets(m), canModerate || m.mention_all)
     if (body === m.body) return setEditing(null)
-    if (!body && m.attachments.length === 0) return toast('El mensaje no puede quedar vacío. Para quitarlo, bórralo.', 'error')
+    if (!body && m.attachments.length === 0) return toast('El mensaje no puede quedar vacío. Para quitarlo, borralo.', 'error')
     if (body.length > MAX_BODY) return toast(`El mensaje supera los ${MAX_BODY} caracteres`, 'error')
     setEditing({ id: m.id, saving: true })
     try {
@@ -580,7 +580,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
               <div className="msg-start">
                 <span className="text-head-icon big"><Icon size={22} /></span>
                 <h2>Principio de {channel.name}</h2>
-                <p className="faint small">Mensajes, imágenes, videos, archivos y links. Arrastra archivos o pégalos con Ctrl+V.</p>
+                <p className="faint small">Mensajes, imágenes, videos, archivos y links. Arrastrá archivos o pegalos con Ctrl+V.</p>
               </div>
             )}
             {rows.map(({ m, head, day, fresh }, index) => {
@@ -686,7 +686,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
                 </Fragment>
               )
             })}
-            {messages.length === 0 && <p className="faint small msg-first">Todavía no hay mensajes. Escribe el primero.</p>}
+            {messages.length === 0 && <p className="faint small msg-first">Todavía no hay mensajes. Escribí el primero.</p>}
           </>
         )}
       </div>
@@ -769,7 +769,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
             rows={1}
             value={text}
             maxLength={MAX_BODY}
-            placeholder={`Escribe en ${channel.name}`}
+            placeholder={`Escribí en ${channel.name}`}
             onChange={(e) => {
               setText(e.target.value)
               updateSuggest(e.target)
@@ -830,7 +830,7 @@ export function TextChannelView({ channel, me, members, canModerate, unreadSince
       {dragOver && (
         <div className="drop-hint" aria-hidden>
           <Paperclip size={22} />
-          <strong>Suelta para adjuntar</strong>
+          <strong>Soltá para adjuntar</strong>
           <span className="faint small">a {channel.name}</span>
         </div>
       )}

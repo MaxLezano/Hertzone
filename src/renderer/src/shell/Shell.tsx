@@ -201,7 +201,7 @@ export function Shell({ session }: { session: Session }) {
     if (!selectedId || !servers.some((s) => s.id === selectedId)) setSelectedId(servers[0]?.id ?? null)
     if (voiceServerId && !servers.some((s) => s.id === voiceServerId)) {
       void voice.leave()
-      toast('Ya no eres miembro de la estación de esa llamada.', 'info')
+      toast('Ya no sos miembro de la estación de esa llamada.', 'info')
     }
   }, [loaded, servers, selectedId, voiceServerId])
 

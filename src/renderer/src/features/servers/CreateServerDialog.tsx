@@ -45,7 +45,7 @@ export function CreateServerDialog({ onClose, onCreated }: Props) {
             <input className="input" autoFocus value={name} maxLength={50} placeholder="Ej.: Los de siempre" onChange={(e) => setName(e.target.value)} />
           </label>
         </div>
-        <p className="row faint small"><Lock size={14} /> Empieza privada: sólo entra quien tú invites.</p>
+        <p className="row faint small"><Lock size={14} /> Empieza privada: sólo entra quien invites.</p>
         {error && <p className="error-text">{error}</p>}
       </form>
     </Modal>

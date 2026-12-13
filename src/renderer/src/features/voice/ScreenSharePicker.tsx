@@ -45,7 +45,7 @@ export function ScreenSharePicker({ switching, onPick, onCancel }: Props) {
     <Modal
       wide
       title={switching ? 'Cambiar lo que compartes' : 'Compartir pantalla'}
-      subtitle="Elige una pantalla completa o una ventana concreta."
+      subtitle="Elegí una pantalla completa o una ventana concreta."
       onClose={onCancel}
       footer={
         <>

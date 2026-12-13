@@ -182,7 +182,7 @@ export function Transmitter({ channelLabel, onTestAudio }: Props) {
         {inCall ? (
           <CallControls onSettings={onTestAudio} />
         ) : voice.status === 'idle' ? (
-          <span className="faint small">Elige un canal para entrar a la llamada</span>
+          <span className="faint small">Elegí un canal para entrar a la llamada</span>
         ) : null}
       </div>
 
@@ -207,7 +207,7 @@ export function Transmitter({ channelLabel, onTestAudio }: Props) {
               aria-pressed={micOff}
               data-tip="Ctrl+Shift+M"
             >
-              {micOff ? <MicOff size={17} /> : <Mic size={17} />} {voice.silent ? 'Silencio total' : voice.listenOnly ? 'Sólo escuchas' : micOff ? 'Silenciado' : 'Micrófono'}
+              {micOff ? <MicOff size={17} /> : <Mic size={17} />} {voice.silent ? 'Silencio total' : voice.listenOnly ? 'Sólo escuchás' : micOff ? 'Silenciado' : 'Micrófono'}
             </button>
             <DeviceMenu kind="audioinput" label="Micrófono" onSettings={onTestAudio} />
           </div>

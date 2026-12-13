@@ -10,7 +10,7 @@ export function DevSection() {
       <div className="settings-card stack">
         <span className="label">Participantes de prueba</span>
         <p className="faint small">
-          Gente simulada para ver cómo se ve la estación llena. Sólo la ves tú, sólo en desarrollo, y no se guarda en la base.
+          Gente simulada para ver cómo se ve la estación llena. Sólo la ves vos, sólo en desarrollo, y no se guarda en la base.
         </p>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <span className="strong small">Cantidad</span>

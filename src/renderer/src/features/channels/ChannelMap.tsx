@@ -465,7 +465,7 @@ export function ChannelMap(p: Props) {
 
           <div className="map-tools">
             <span className="faint tiny row" style={{ gap: 6 }}>
-              <Move size={13} /> Arrastra las tarjetas para armar tu mapa (sólo lo ves tú)
+              <Move size={13} /> Arrastrá las tarjetas para armar tu mapa (sólo lo ves vos)
             </span>
             {Object.keys(saved).length > 0 && (
               <button className="btn ghost sm" onClick={resetLayout}>

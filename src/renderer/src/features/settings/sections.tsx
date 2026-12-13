@@ -50,7 +50,7 @@ export function AppearanceSection() {
   const s = useSettings()
   return (
     <>
-      <p className="muted">Haz que Hertzone se vea a tu gusto. Los cambios se aplican al instante.</p>
+      <p className="muted">Hacé que Hertzone se vea a tu gusto. Los cambios se aplican al instante.</p>
 
       <div className="settings-card">
         <span className="label">Tema</span>
@@ -211,7 +211,7 @@ export function VoiceVideoSection() {
   const s = useSettings()
   return (
     <>
-      <p className="muted">Elige tus dispositivos y pruébalos antes de entrar a una llamada.</p>
+      <p className="muted">Elegí tus dispositivos y probalos antes de entrar a una llamada.</p>
 
       <div className="settings-card stack">
         <div className="row" style={{ gap: 16, alignItems: 'flex-start' }}>
@@ -237,7 +237,7 @@ export function VoiceVideoSection() {
         <Row title="Supresión de ruido" hint="Filtra teclado, ventiladores y ruido de fondo.">
           <Switch checked={s.noiseSuppression} onChange={(v) => settingsStore.set({ noiseSuppression: v })} label="Supresión de ruido" />
         </Row>
-        <Row title="Cancelación de eco" hint="Evita que los demás se escuchen a sí mismos si usas parlantes.">
+        <Row title="Cancelación de eco" hint="Evita que los demás se escuchen a sí mismos si usás parlantes.">
           <Switch checked={s.echoCancellation} onChange={(v) => settingsStore.set({ echoCancellation: v })} label="Cancelación de eco" />
         </Row>
         <Row title="Control automático de volumen" hint="Ajusta el volumen de tu micrófono solo.">

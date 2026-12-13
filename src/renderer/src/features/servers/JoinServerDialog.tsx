@@ -19,7 +19,7 @@ export function JoinServerDialog({ initialLink = '', onClose, onJoined }: Props)
     setPreview(null)
     try {
       const p = await serverApi.preview(value)
-      if (!p) setError('Link inválido o la estación es privada (necesitas una invitación).')
+      if (!p) setError('Link inválido o la estación es privada (necesitás una invitación).')
       setPreview(p)
     } catch (e) {
       setError(errorMessage(e))
@@ -48,7 +48,7 @@ export function JoinServerDialog({ initialLink = '', onClose, onJoined }: Props)
   return (
     <Modal
       title="Unirme con un link"
-      subtitle="Pega un link público (hertzone://join/…) o su código."
+      subtitle="Pegá un link público (hertzone://join/…) o su código."
       onClose={onClose}
       footer={
         <>
@@ -77,7 +77,7 @@ export function JoinServerDialog({ initialLink = '', onClose, onJoined }: Props)
                 <Users size={13} /> {preview.member_count} miembro{preview.member_count === 1 ? '' : 's'}
               </div>
             </div>
-            {preview.already_member && <span className="chip accent">Ya eres miembro</span>}
+            {preview.already_member && <span className="chip accent">Ya sos miembro</span>}
           </div>
         )}
         {error && <p className="error-text">{error}</p>}

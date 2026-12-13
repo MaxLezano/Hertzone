@@ -137,7 +137,7 @@ export async function uploadAttachment(
   if (file.size > MAX_FILE_BYTES) throw new Error(`${original.name} supera los ${MAX_FILE_MB} MB`)
   const { data } = await supabase.auth.getSession()
   const token = data.session?.access_token
-  if (!token) throw new Error('Sesión vencida, vuelve a iniciar sesión')
+  if (!token) throw new Error('Sesión vencida, volvé a iniciar sesión')
   const path = `${serverId}/${channelId}/${crypto.randomUUID()}-${safeName(file.name)}`
   const dims = await measure(file)
 

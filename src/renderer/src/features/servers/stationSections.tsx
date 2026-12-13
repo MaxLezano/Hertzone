@@ -178,7 +178,7 @@ export function MembersSection({ server, myId, myRank }: { server: Server; myId:
             <div key={m.user_id} className="member">
               <Avatar name={m.display_name} url={m.avatar_url} size={32} />
               <span className="grow ellipsis strong">
-                {m.display_name} {m.user_id === myId && <span className="faint small">(tú)</span>}
+                {m.display_name} {m.user_id === myId && <span className="faint small">(vos)</span>}
               </span>
               {(() => {
                 const canAct = m.user_id !== myId && outranks(myRank, ROLE_RANK[m.role])

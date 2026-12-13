@@ -61,7 +61,7 @@ export function ReactionBar({ reactions, meId, nameOf, onToggle }: { reactions: 
     <div className="reactions">
       {groups.map(({ kind, label, Icon, who }) => {
         const on = who.includes(meId)
-        const names = who.map((id) => (id === meId ? 'Tú' : nameOf(id)))
+        const names = who.map((id) => (id === meId ? 'Vos' : nameOf(id)))
         const tip = `${META[kind].label}: ${names.slice(0, 8).join(', ')}${names.length > 8 ? ` y ${names.length - 8} más` : ''}`
         return (
           <button
