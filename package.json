@@ -30,6 +30,10 @@
         "to": "icon.png"
       },
       {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      },
+      {
         "from": "resources/hz-loopback.exe",
         "to": "hz-loopback.exe"
       },

@@ -395,6 +395,26 @@ export function ShortcutsSection() {
   )
 }
 
+// ─── Aplicación ──────────────────────────────────────────────────────────────
+
+export function AppSection() {
+  const s = useSettings()
+  return (
+    <div className="settings-card">
+      <Row
+        title="Seguir abierta en la bandeja al cerrar"
+        hint={
+          s.closeToTray
+            ? 'Cerrar la ventana la oculta junto al reloj y la llamada sigue. Para salir, clic derecho en el ícono y "Salir de Hertzone".'
+            : 'Cerrar la ventana sale de Hertzone y corta la llamada.'
+        }
+      >
+        <Switch checked={s.closeToTray} onChange={(v) => settingsStore.set({ closeToTray: v })} label="Seguir abierta en la bandeja al cerrar" />
+      </Row>
+    </div>
+  )
+}
+
 // ─── Acerca de ───────────────────────────────────────────────────────────────
 
 export function AboutSection() {

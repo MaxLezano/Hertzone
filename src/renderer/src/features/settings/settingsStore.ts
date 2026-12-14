@@ -38,6 +38,8 @@ export type Settings = {
   pttKey: number
   /** Ya hizo la prueba de micrófono y salida antes de su primera llamada. */
   audioChecked: boolean
+  /** Al cerrar la ventana, Hertzone sigue abierta en la bandeja (se sale desde su menú). */
+  closeToTray: boolean
 }
 
 export const ACCENTS = [
@@ -81,7 +83,8 @@ const DEFAULTS: Settings = {
   shareSystemAudio: true,
   globalShortcuts: true,
   pttKey: 0x56,
-  audioChecked: false
+  audioChecked: false,
+  closeToTray: true
 }
 
 const KEY = 'hertzone.settings.v1'

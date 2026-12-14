@@ -25,6 +25,8 @@ const api = {
     close: (): Promise<void> => ipcRenderer.invoke('window:close'),
     isMaximized: (): Promise<boolean> => ipcRenderer.invoke('window:is-maximized'),
     flash: (): Promise<void> => ipcRenderer.invoke('window:flash'),
+    /** Al cerrar la ventana, ocultarla en la bandeja en lugar de salir. */
+    setCloseToTray: (enabled: boolean): Promise<void> => ipcRenderer.invoke('window:set-close-to-tray', enabled),
     onMaximized: (cb: (maximized: boolean) => void) => listen('window:maximized', cb)
   },
   auth: {
@@ -48,6 +50,12 @@ const api = {
     /** Cierra Hertzone, instala en silencio y la vuelve a abrir. */
     install: (): Promise<void> => ipcRenderer.invoke('update:install'),
     onState: (cb: (state: UpdateState) => void) => listen('update:state', cb)
+  },
+  /** Ícono de la bandeja: estado de la llamada para su menú y pedido de abrir Ajustes. */
+  tray: {
+    setCallState: (state: { inCall: boolean; muted: boolean; deafened: boolean }): Promise<void> =>
+      ipcRenderer.invoke('tray:call-state', state),
+    onOpenSettings: (cb: () => void) => listen('tray:open-settings', cb)
   },
   shortcuts: {
     setEnabled: (enabled: boolean): Promise<boolean> => ipcRenderer.invoke('shortcuts:set-enabled', enabled),

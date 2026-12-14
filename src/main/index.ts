@@ -5,6 +5,7 @@ import { startOAuthCallbackServer, OAUTH_REDIRECT_URL } from './oauth'
 import { startSystemAudio, stopSystemAudio } from './systemAudio'
 import { capturePushToTalkKey, pushToTalkAvailable, stopPushToTalk, watchPushToTalk } from './pushToTalk'
 import { checkForUpdates, getUpdateState, installUpdate, startUpdater } from './updater'
+import { attachCloseToTray, createTray, setCallState, setCloseToTray } from './tray'
 
 const PROTOCOL = 'hertzone'
 const DEV_URL = process.env.ELECTRON_RENDERER_URL
@@ -56,6 +57,13 @@ function bootstrap(): void {
     hardenSession()
     registerScreenShare()
     createWindow()
+    createTray(
+      () => mainWindow,
+      (action) => {
+        if (action === 'open-settings') mainWindow?.webContents.send('tray:open-settings')
+        else mainWindow?.webContents.send('shortcut', action)
+      }
+    )
     startUpdater(() => mainWindow)
   })
 
@@ -102,6 +110,7 @@ function createWindow(): void {
   })
 
   mainWindow.once('ready-to-show', () => mainWindow?.show())
+  attachCloseToTray(mainWindow)
   const sendMaximized = () => mainWindow?.webContents.send('window:maximized', mainWindow.isMaximized())
   mainWindow.on('maximize', sendMaximized)
   mainWindow.on('unmaximize', sendMaximized)
@@ -163,6 +172,10 @@ function registerIpc(): void {
     return mainWindow.isMaximized()
   })
   handle('window:close', () => mainWindow?.close())
+  handle('window:set-close-to-tray', (enabled: boolean) => setCloseToTray(enabled !== false))
+  handle('tray:call-state', (value: { inCall?: unknown; muted?: unknown; deafened?: unknown }) =>
+    setCallState({ inCall: value?.inCall === true, muted: value?.muted === true, deafened: value?.deafened === true })
+  )
   handle('window:is-maximized', () => mainWindow?.isMaximized() ?? false)
   // Aviso en la barra de tareas (menciones) sólo si la ventana no está al frente.
   handle('window:flash', () => {

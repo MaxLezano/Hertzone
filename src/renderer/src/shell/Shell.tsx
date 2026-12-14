@@ -146,6 +146,8 @@ export function Shell({ session }: { session: Session }) {
   const openingCallChat = !!openText && !!voice.room && openText.id === voice.channel?.id
   /** Canal a abrir al llegar a otra estación (desde la bandeja de menciones). */
   const openAfterSwitch = useRef<{ serverId: string; channelId: string } | null>(null)
+  // "Ajustes" desde el menú de la bandeja.
+  useEffect(() => window.hertzone.tray.onOpenSettings(() => setDialog({ kind: 'settings', tab: 'app' })), [])
   useEffect(() => {
     const pending = openAfterSwitch.current
     openAfterSwitch.current = null

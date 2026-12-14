@@ -1,23 +1,24 @@
 import { useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { FlaskConical, Info, Keyboard, Mic, Palette, User, Volume2, X } from 'lucide-react'
+import { AppWindow, FlaskConical, Info, Keyboard, Mic, Palette, User, Volume2, X } from 'lucide-react'
 import { useLayer, trapFocus } from '@/shared/ui/Modal'
 import { DEMO_ENABLED } from '@/features/dev/demo'
 import { DevSection } from '@/features/dev/DevSection'
-import { AboutSection, AccountSection, AppearanceSection, ShortcutsSection, SoundsSection, VoiceVideoSection } from './sections'
+import { AboutSection, AccountSection, AppearanceSection, AppSection, ShortcutsSection, SoundsSection, VoiceVideoSection } from './sections'
 
 /** Ajustes personales de la app. Los de cada estación están en StationSettingsDialog. */
-export type SettingsTab = 'account' | 'appearance' | 'voice' | 'sounds' | 'shortcuts' | 'about' | 'dev'
+export type SettingsTab = 'account' | 'appearance' | 'voice' | 'sounds' | 'shortcuts' | 'app' | 'about' | 'dev'
 
 const PERSONAL: { id: SettingsTab; label: string; icon: typeof User }[] = [
   { id: 'account', label: 'Cuenta', icon: User },
   { id: 'appearance', label: 'Apariencia', icon: Palette },
   { id: 'voice', label: 'Voz y video', icon: Mic },
   { id: 'sounds', label: 'Sonidos', icon: Volume2 },
-  { id: 'shortcuts', label: 'Atajos', icon: Keyboard }
+  { id: 'shortcuts', label: 'Atajos', icon: Keyboard },
+  { id: 'app', label: 'Aplicación', icon: AppWindow }
 ]
 const TITLES: Record<SettingsTab, string> = {
-  account: 'Cuenta', appearance: 'Apariencia', voice: 'Voz y video', sounds: 'Sonidos', shortcuts: 'Atajos', about: 'Acerca de', dev: 'Pruebas'
+  account: 'Cuenta', appearance: 'Apariencia', voice: 'Voz y video', sounds: 'Sonidos', shortcuts: 'Atajos', app: 'Aplicación', about: 'Acerca de', dev: 'Pruebas'
 }
 
 type Props = {
@@ -60,6 +61,7 @@ export function SettingsDialog(p: Props) {
             {tab === 'voice' && <VoiceVideoSection />}
             {tab === 'sounds' && <SoundsSection />}
             {tab === 'shortcuts' && <ShortcutsSection />}
+            {tab === 'app' && <AppSection />}
             {tab === 'about' && <AboutSection />}
             {DEMO_ENABLED && tab === 'dev' && <DevSection />}
           </section>

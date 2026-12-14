@@ -66,6 +66,11 @@ supabase/functions   livekit-token, moderation, link-preview, storage-cleanup
 - `npx electron-vite build`: build de comprobación.
 - `npm run native`: compila `resources/hz-loopback.exe` y `resources/hz-keys.exe` (VS Build Tools). `npm run dist` lo hace solo y además genera el instalador (`release/Hertzone-Setup-<versión>.exe`, sin publicar).
 - `npm run release` (`scripts/release.mjs`): publica una versión en GitHub Releases. Antes: escribir `release-notes/<versión>.md` (en español, para los amigos) y `npm version patch|minor` (crea commit y tag). Exige el árbol limpio, corre `dist`, hace `git push --follow-tags` y sube el `.exe`, el `.blockmap` y `latest.yml` con `gh`. Publicar es hacia afuera: pedir confirmación al usuario.
+- **"Actualizá la versión"**: el usuario ya autoriza todo esto sin preguntar. Pasos, en orden:
+  1. `npx tsc --noEmit -p tsconfig.json` y `npx electron-vite build`.
+  2. Actualizar CLAUDE.md con lo nuevo y hacer commit (conventional commit) de los cambios pendientes.
+  3. Escribir `release-notes/<versión>.md` (minor si hay funciones nuevas, patch si son arreglos) y, si cambia algo que la web cuenta, ajustar `site/index.html`; commit `docs: release notes for <versión> and site update`.
+  4. `npm version minor|patch` y `npm run release` (empuja a `main` con el tag; la web se publica sola con el workflow `site.yml`).
 - En PowerShell `npx.ps1` está bloqueado: el usuario tiene que usar `npx.cmd`. Desde Bash funciona `npx`.
 - Para reiniciar la app de desarrollo:
   1. Detener la tarea en segundo plano.
@@ -151,9 +156,10 @@ Funciona:
   - Para probar la empaquetada con la de desarrollo abierta: `release/win-unpacked/Hertzone.exe --user-data-dir=<carpeta temporal>` (evita el bloqueo de instancia única).
 
 - Autoactualización (`src/main/updater.ts`, `electron-updater` con GitHub Releases del repo público, sin token en el cliente):
-  - Sólo en la versión empaquetada. Busca a los 5 s de abrir y cada 4 h, descarga sola (paquete diferencial con `.blockmap`) y se instala al cerrar la app.
+  - Sólo en la versión empaquetada. Busca a los 5 s de abrir y cada 4 h, descarga sola (paquete diferencial con `.blockmap`) y se instala al salir de la app (no al ocultarla en la bandeja).
   - Con la descarga lista aparece "Actualizar" (flecha de descarga, la versión en la burbuja) a la izquierda de Menciones (si estás en llamada pide confirmación); instala en silencio y reabre la app.
   - Ajustes > Acerca de muestra la versión real, el estado, el progreso y "Buscar actualizaciones".
+- Bandeja (`src/main/tray.ts`, 0.7.0): con `settings.closeToTray` (por defecto true, Ajustes > Aplicación; el renderer lo manda con `window:set-close-to-tray`) cerrar la ventana la oculta y la llamada sigue; la primera vez sale un globo (marca en `userData/tray-hint-shown`). Clic en el ícono la muestra; el menú tiene "Abrir Hertzone", "Ajustes" (abre Ajustes > Aplicación), y en llamada "Silenciar micrófono"/"Ensordecer" (estado por `tray:call-state` desde `VoiceSession`, acciones por el canal `shortcut`) y "Salir de Hertzone". `before-quit` (actualizador incluido) y `query-session-end` dejan cerrar de verdad. El ícono es `icon.ico` (va en `extraResources`).
   - Probado empaquetado (2026-12-12): sin releases muestra "Todavía no hay versiones publicadas.".
   - Primera release publicada: `v0.1.0` (2026-12-12), instalada en la PC del usuario en `%LOCALAPPDATA%\Programs\Hertzone`. Las copias anteriores no tenían actualizador; desde esta, las siguientes llegan solas. `app-update.yml` sólo se genera con el target NSIS, no con `--dir`.
 - Firma del instalador: lista pero sin certificado. Si se definen `CSC_LINK` (ruta o base64 del `.pfx`) y `CSC_KEY_PASSWORD`, electron-builder firma con SHA-256 y sello de tiempo de DigiCert. Sin firma, SmartScreen avisa al instalar. Al firmar, agregar `win.publisherName` para que el updater verifique la firma de las actualizaciones (no antes: rechazaría las versiones sin firmar).

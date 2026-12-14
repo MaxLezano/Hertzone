@@ -371,6 +371,10 @@ export function VoiceProvider({ children, onError, onNotice }: { children: React
       }),
     []
   )
+  // Menú de la bandeja: muestra silenciar y ensordecer sólo durante una llamada.
+  useEffect(() => {
+    void window.hertzone.tray.setCallState({ inCall: !!room, muted: selfMuted, deafened })
+  }, [room, selfMuted, deafened])
   // Pulsar para hablar global: el componente nativo avisa aunque el foco esté en un juego.
   // Sólo se vigila la tecla mientras estoy en una llamada con pulsar para hablar.
   const globalPtt = useRef(false)

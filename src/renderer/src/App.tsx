@@ -12,6 +12,7 @@ import { TooltipLayer } from '@/shared/ui/Tooltip'
 export function App() {
   const settings = useSettings()
   useEffect(() => applySettingsToDocument(settings), [settings])
+  useEffect(() => void window.hertzone.window.setCloseToTray(settings.closeToTray), [settings.closeToTray])
 
   return (
     <FeedbackProvider>
