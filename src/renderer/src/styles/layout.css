@@ -2,7 +2,7 @@
 .app {
   display: grid; height: 100%;
   grid-template-rows: var(--bar-h) minmax(0, 1fr) var(--bar-h);
-  grid-template-columns: minmax(0, 1fr) 17.5rem;
+  grid-template-columns: minmax(0, 1fr) 25rem;
   background: var(--bg-0);
 }
 
