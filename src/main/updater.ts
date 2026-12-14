@@ -11,7 +11,7 @@ export type UpdateState =
   | { status: 'error'; message: string }
 
 const CHECK_EVERY_MS = 4 * 60 * 60 * 1000
-const FIRST_CHECK_DELAY_MS = 15 * 1000
+const FIRST_CHECK_DELAY_MS = 5 * 1000
 
 let state: UpdateState = { status: 'disabled' }
 let getWindow: () => BrowserWindow | null = () => null

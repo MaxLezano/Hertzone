@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { ArrowDownToLine } from 'lucide-react'
 import { useFeedback } from '@/shared/ui/feedback'
 import { useUpdate } from './useUpdate'
 
@@ -29,10 +29,10 @@ export function UpdateButton({ inCall }: { inCall: boolean }) {
       className="btn outline update-btn"
       onClick={() => void install()}
       disabled={installing}
-      data-tip={installing ? undefined : 'También se instala sola al cerrar Hertzone'}
+      data-tip={installing ? undefined : `Versión ${state.version} lista: reinicia e instala. También se instala sola al cerrar Hertzone.`}
     >
-      {installing ? <span className="spinner" /> : <RefreshCw size={15} />}
-      {installing ? 'Reiniciando…' : `Actualizar a ${state.version}`}
+      {installing ? <span className="spinner" /> : <ArrowDownToLine size={15} />}
+      {installing ? 'Reiniciando…' : 'Actualizar'}
     </button>
   )
 }

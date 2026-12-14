@@ -151,8 +151,8 @@ Funciona:
   - Para probar la empaquetada con la de desarrollo abierta: `release/win-unpacked/Hertzone.exe --user-data-dir=<carpeta temporal>` (evita el bloqueo de instancia única).
 
 - Autoactualización (`src/main/updater.ts`, `electron-updater` con GitHub Releases del repo público, sin token en el cliente):
-  - Sólo en la versión empaquetada. Busca a los 15 s de abrir y cada 4 h, descarga sola (paquete diferencial con `.blockmap`) y se instala al cerrar la app.
-  - Con la descarga lista aparece "Actualizar a X" en la barra superior (si estás en llamada pide confirmación); instala en silencio y reabre la app.
+  - Sólo en la versión empaquetada. Busca a los 5 s de abrir y cada 4 h, descarga sola (paquete diferencial con `.blockmap`) y se instala al cerrar la app.
+  - Con la descarga lista aparece "Actualizar" (flecha de descarga, la versión en la burbuja) a la izquierda de Menciones (si estás en llamada pide confirmación); instala en silencio y reabre la app.
   - Ajustes > Acerca de muestra la versión real, el estado, el progreso y "Buscar actualizaciones".
   - Probado empaquetado (2026-12-12): sin releases muestra "Todavía no hay versiones publicadas.".
   - Primera release publicada: `v0.1.0` (2026-12-12), instalada en la PC del usuario en `%LOCALAPPDATA%\Programs\Hertzone`. Las copias anteriores no tenían actualizador; desde esta, las siguientes llegan solas. `app-update.yml` sólo se genera con el target NSIS, no con `--dir`.
