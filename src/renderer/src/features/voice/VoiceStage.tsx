@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Track } from 'livekit-client'
-import { useSpeakingParticipants, useTracks, type TrackReferenceOrPlaceholder } from '@livekit/components-react'
+import { isTrackReference, useSpeakingParticipants, useTracks, type TrackReferenceOrPlaceholder } from '@livekit/components-react'
 import { LayoutGrid, UserRound } from 'lucide-react'
 import { DemoTile, ParticipantTile } from './ParticipantTile'
 import type { PresenceUser } from '@/features/presence/usePresence'
+import { useSettings } from '@/features/settings/settingsStore'
 
 const keyOf = (t: TrackReferenceOrPlaceholder) => `${t.participant.identity}:${t.source}`
 
@@ -39,14 +40,20 @@ function gridColumns(count: number): number {
   return 5
 }
 
-export function VoiceStage({ demo = [] }: { demo?: PresenceUser[] }) {
-  const tracks = useTracks(
+export function VoiceStage({ demo: demoAll = [] }: { demo?: PresenceUser[] }) {
+  const allTracks = useTracks(
     [
       { source: Track.Source.Camera, withPlaceholder: true },
       { source: Track.Source.ScreenShare, withPlaceholder: false }
     ],
     { onlySubscribed: false }
   )
+  // "Ocultar participantes": quedan sólo las pantallas y cámaras encendidas (si no hay ninguna, se ve a todos).
+  const showPeople = useSettings().stageParticipants
+  const withVideo = allTracks.filter((t) => isTrackReference(t) && !t.publication.isMuted)
+  const onlyVideo = !showPeople && withVideo.length > 0
+  const tracks = onlyVideo ? withVideo : allTracks
+  const demo = onlyVideo ? [] : demoAll
 
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const [layout, setLayout] = useState<'auto' | 'grid'>('auto')

@@ -99,7 +99,7 @@ function CallControls({ onSettings, onManageSounds }: { onSettings: () => void; 
       await localParticipant.setScreenShareEnabled(
         true,
         { audio: false, resolution: q.resolution, contentHint: q.contentHint, selfBrowserSurface: 'include' },
-        { screenShareEncoding: q.encoding, screenShareSimulcastLayers: [] }
+        q.publish
       )
       void playSound('shareStart')
       if (audio) {

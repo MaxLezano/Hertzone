@@ -27,6 +27,10 @@ export type Settings = {
   listenHidden: boolean
   /** Reproductor minimizado: sólo queda la fila con el volumen. */
   listenMinimized: boolean
+  /** Tarjetas de los participantes en la llamada (false = sólo pantallas y cámaras). */
+  stageParticipants: boolean
+  /** Llamada ampliada: sin la columna de gente ni la tira de canales. */
+  callWide: boolean
   screenQuality: ScreenQuality
   shareSystemAudio: boolean
   globalShortcuts: boolean
@@ -71,6 +75,8 @@ const DEFAULTS: Settings = {
   listenMuted: false,
   listenHidden: false,
   listenMinimized: false,
+  stageParticipants: true,
+  callWide: false,
   screenQuality: 'nitido',
   shareSystemAudio: true,
   globalShortcuts: true,

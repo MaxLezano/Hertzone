@@ -94,7 +94,10 @@ function createWindow(): void {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
-      webSecurity: true
+      webSecurity: true,
+      // Es una app de llamadas: detrás de otra ventana (un juego, el navegador) tiene que seguir
+      // midiendo, sincronizando la música y mostrando las pantallas al mismo ritmo.
+      backgroundThrottling: false
     }
   })
 

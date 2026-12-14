@@ -31,6 +31,7 @@ export function useSounds(serverId: string | null) {
       .channel(`sounds-${serverId}-${uid()}`)
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'station_sounds', filter: `server_id=eq.${serverId}` }, () => void reload())
       .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'station_sounds' }, () => void reload())
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'station_sounds', filter: `server_id=eq.${serverId}` }, () => void reload())
       .subscribe()
     return () => void supabase.removeChannel(channel)
   }, [serverId, reload])

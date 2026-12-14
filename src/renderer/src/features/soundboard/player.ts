@@ -35,9 +35,9 @@ export function loadClip(path: string): Promise<AudioBuffer> {
 }
 
 /** Reproduce un clip. `gain` multiplica el volumen de la botonera (por ejemplo, el volumen de quien lo mandó). */
-export async function playClip(path: string, { gain = 1, preview = false } = {}): Promise<void> {
+export async function playClip(path: string, { gain = 1, preview = false } = {}): Promise<AudioBufferSourceNode | null> {
   const s = settingsStore.get()
-  if (!preview && !s.soundboard) return
+  if (!preview && !s.soundboard) return null
   const buffer = await loadClip(path)
   const a = context()
   if (a.state === 'suspended') await a.resume()
@@ -53,6 +53,7 @@ export async function playClip(path: string, { gain = 1, preview = false } = {})
     if (i >= 0) playing.splice(i, 1)
   }
   src.start()
+  return src
 }
 
 export const stopAllClips = () => playing.splice(0).forEach((s) => s.stop())
@@ -64,9 +65,35 @@ let recent = new Map<string, Recent>()
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((l) => l())
 
-export function markSoundFrom(identity: string, name: string, durationMs: number) {
+// ─── Un sonido por vez en la llamada ─────────────────────────────────────────
+
+/** Sonido que está sonando ahora en la llamada (de cualquiera), con su id y hasta cuándo suena. */
+export type NowPlaying = { id: string; name: string; identity: string; at: number; until: number }
+let now: NowPlaying | null = null
+let nowTimer: ReturnType<typeof setTimeout> | null = null
+
+/** Margen para la demora de la red: lo que llega justo al terminar el anterior no se descarta. */
+const OVERLAP_SLACK_MS = 250
+
+/** ¿Hay un sonido sonando? Mientras tanto no se manda ni se reproduce otro. */
+export const soundBusy = () => !!now && Date.now() < now.until - OVERLAP_SLACK_MS
+
+export function useNowPlaying(): NowPlaying | null {
+  return useSyncExternalStore(
+    (l) => (listeners.add(l), () => listeners.delete(l)),
+    () => now
+  )
+}
+
+export function markSoundFrom(identity: string, name: string, durationMs: number, id = '') {
   const at = Date.now()
   recent = new Map(recent).set(identity, { name, at })
+  now = { id, name, identity, at, until: at + durationMs }
+  if (nowTimer) clearTimeout(nowTimer)
+  nowTimer = setTimeout(() => {
+    now = null
+    emit()
+  }, durationMs)
   emit()
   setTimeout(() => {
     if (recent.get(identity)?.at !== at) return

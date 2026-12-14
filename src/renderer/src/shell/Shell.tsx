@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { useParticipants } from '@livekit/components-react'
-import { Link2, ListMusic, MessageSquare, Network, Plus, Radio, RefreshCw, Users } from 'lucide-react'
+import { useParticipants, useTracks } from '@livekit/components-react'
+import { Track } from 'livekit-client'
+import { Link2, ListMusic, Maximize2, MessageSquare, Minimize2, Network, Plus, Radio, RefreshCw, UserRoundX, Users } from 'lucide-react'
 import { signOut } from '@/features/auth/signInWithGoogle'
 import { useServers } from '@/features/servers/useServers'
 import { useMembers } from '@/features/servers/useMembers'
@@ -72,6 +73,9 @@ function CallHeader({
   music?: { on: boolean; onToggle: () => void }
 }) {
   const count = useParticipants().length + extra
+  const settings = useSettings()
+  // "Ocultar participantes" sólo tiene sentido si alguien comparte pantalla o tiene la cámara prendida.
+  const hasVideo = useTracks([Track.Source.ScreenShare, Track.Source.Camera]).some((t) => !t.publication.isMuted)
   return (
     <div className="stage-head">
       <span className="live-dot" />
@@ -90,6 +94,22 @@ function CallHeader({
           <ListMusic size={14} /> {music.on ? 'Ocultar música' : 'Música'}
         </button>
       )}
+      {hasVideo && <button
+        className={`btn sm ${settings.stageParticipants ? 'ghost' : ''}`}
+        onClick={() => settingsStore.set({ stageParticipants: !settings.stageParticipants })}
+        aria-pressed={!settings.stageParticipants}
+        data-tip={settings.stageParticipants ? 'Deja sólo las pantallas y cámaras encendidas' : undefined}
+      >
+        {settings.stageParticipants ? <UserRoundX size={14} /> : <Users size={14} />} {settings.stageParticipants ? 'Ocultar participantes' : 'Mostrar participantes'}
+      </button>}
+      <button
+        className={`btn sm ${settings.callWide ? '' : 'ghost'}`}
+        onClick={() => settingsStore.set({ callWide: !settings.callWide })}
+        aria-pressed={settings.callWide}
+        data-tip={settings.callWide ? undefined : 'Oculta la columna de gente y la fila de canales'}
+      >
+        {settings.callWide ? <Minimize2 size={14} /> : <Maximize2 size={14} />} {settings.callWide ? 'Vista normal' : 'Ampliar'}
+      </button>
       <button className="btn ghost sm" onClick={onMap}>
         <Network size={14} /> Ver mapa
       </button>
@@ -434,6 +454,8 @@ export function Shell({ session }: { session: Session }) {
   const callAllowsMusic = !!callChannel?.allow_music
   const showMusic = inCall && callAllowsMusic && !settings.listenHidden
   const watchingCall = inCall && selected?.id === voiceServerId
+  // "Ampliar": mientras se mira la llamada, sin columna de gente ni fila de canales.
+  const wideCall = settings.callWide && watchingCall && callView === 'stage' && !openText
   const connectingId = voice.status === 'connecting' ? voice.channel?.id ?? null : null
   const editorIndex = editor?.channel ? channels.findIndex((c) => c.id === editor.channel!.id) : channels.length
 
@@ -508,7 +530,7 @@ export function Shell({ session }: { session: Session }) {
               : undefined
           }
         />
-        <ChannelStrip
+        {!wideCall && <ChannelStrip
           channels={channels}
           occupants={occupants}
           currentId={voice.channel!.id}
@@ -516,7 +538,7 @@ export function Shell({ session }: { session: Session }) {
           connectingId={connectingId}
           onJoin={(c) => (c.type === 'texto' ? setOpenTextId(c.id) : joinVoice(c))}
           unread={unread.forChannel}
-        />
+        />}
         <div className="stage-row">
           <div className="stage">
             <VoiceStage demo={demoInCall} />
@@ -575,7 +597,7 @@ export function Shell({ session }: { session: Session }) {
 
   return (
     <PersonDropProvider move={personActions.move}>
-    <div className="app">
+    <div className={`app ${wideCall ? 'wide' : ''}`}>
       <ConnectionBanner />
       {audioCheckFor && (
         <AudioCheckDialog

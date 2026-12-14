@@ -15,6 +15,7 @@ import { Avatar } from '@/shared/ui/Avatar'
 import { participantVolumes } from './participantVolumes'
 import { SIGNAL_LABEL, pingOf, signalLevel } from './ping'
 import { useRecentSound } from '@/features/soundboard/player'
+import { ScreenStats } from './ScreenStats'
 
 type Props = {
   trackRef: TrackReferenceOrPlaceholder
@@ -127,8 +128,8 @@ export function ParticipantTile({ trackRef, focused, onToggleFocus, size = 'md' 
   const name = p.name || p.identity
   const avatarSize = size === 'lg' ? 112 : size === 'sm' ? 48 : 80
 
-  // La propia pantalla compartida se muestra como vista previa chica: verla grande o en
-  // pantalla completa genera el efecto espejo infinito (la pantalla se muestra a sí misma).
+  // La propia pantalla se ve igual que la ven los demás, pero sin pantalla completa: si Hertzone
+  // queda dentro de lo que se comparte, a pantalla completa se forma el efecto espejo infinito.
   const isOwnScreen = isScreen && p.isLocal
   const canFullscreen = hasVideo && !isOwnScreen
   const [fullscreen, setFullscreen] = useState(false)
@@ -149,17 +150,7 @@ export function ParticipantTile({ trackRef, focused, onToggleFocus, size = 'md' 
       className={`tile ${isScreen ? 'screen' : ''} ${speaking && !isScreen ? 'speaking' : ''}`}
       onDoubleClick={canFullscreen ? toggleFullscreen : onToggleFocus}
     >
-      {isOwnScreen && hasVideo ? (
-        <div className="self-share">
-          <div className="self-share-preview">
-            <VideoTrack trackRef={trackRef} />
-          </div>
-          <div className="self-share-text">
-            <strong>Estás compartiendo tu pantalla</strong>
-            <span>Así la ven los demás. La vista previa es chica para evitar el efecto espejo.</span>
-          </div>
-        </div>
-      ) : hasVideo ? (
+      {hasVideo ? (
         <VideoTrack trackRef={trackRef} />
       ) : (
         <div className="tile-avatar">
@@ -178,6 +169,7 @@ export function ParticipantTile({ trackRef, focused, onToggleFocus, size = 'md' 
           </span>
         )}
         {!isScreen && <QualityBars participant={p} />}
+        {isScreen && hasVideo && <ScreenStats track={trackRef.publication?.track} tile={ref} />}
       </div>
 
       <div className="tile-actions">

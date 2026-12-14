@@ -71,6 +71,12 @@ export function ScreenSharePicker({ switching, onPick, onCancel }: Props) {
         </button>
       </div>
 
+      {tab === 'window' && (
+        <p className="share-hint faint small">
+          Los videos y transmisiones que se ven dentro de otra app (Discord, el navegador, un reproductor) pueden salir en negro o
+          congelados al compartir sólo esa ventana. Para mostrarlos, compartí la pantalla completa.
+        </p>
+      )}
       {error && <p className="error-text">No se pudieron listar las fuentes: {error}</p>}
       {!sources ? (
         <div className="source-grid">
@@ -100,23 +106,25 @@ export function ScreenSharePicker({ switching, onPick, onCancel }: Props) {
       <div className="share-options">
         <div className="stack" style={{ gap: 6 }}>
           <span className="label">Calidad</span>
-          <div className="segmented">
+          <div className="quality-options" role="radiogroup" aria-label="Calidad">
             {(Object.keys(SCREEN_QUALITY) as ScreenQuality[]).map((q) => (
-              <button key={q} className={quality === q ? 'on' : ''} onClick={() => setQuality(q)}>
-                {SCREEN_QUALITY[q].label} <span className="faint tiny">{SCREEN_QUALITY[q].detail}</span>
+              <button key={q} type="button" role="radio" aria-checked={quality === q} className={`quality-option ${quality === q ? 'on' : ''}`} onClick={() => setQuality(q)}>
+                <strong className="small">{SCREEN_QUALITY[q].label}</strong>
+                <span className="mono tiny">{SCREEN_QUALITY[q].detail}</span>
+                <span className="faint tiny">{SCREEN_QUALITY[q].use}</span>
               </button>
             ))}
           </div>
         </div>
-        <label className="row" style={{ gap: 10 }}>
+      </div>
+      <label className="row share-audio" style={{ gap: 10 }}>
           <Switch checked={audio} onChange={setAudio} label="Compartir el audio de la PC" />
           <span className="small">
             <strong>Audio de la PC</strong>
             <br />
             <span className="faint tiny">Sin las voces de la llamada</span>
           </span>
-        </label>
-      </div>
+      </label>
     </Modal>
   )
 }
