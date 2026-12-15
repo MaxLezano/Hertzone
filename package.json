@@ -56,6 +56,7 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "shortcutName": "Hertzone",
+      "uninstallDisplayName": "Hertzone",
       "installerIcon": "build/icon.ico",
       "uninstallerIcon": "build/icon.ico",
       "artifactName": "Hertzone-Setup-${version}.${ext}",

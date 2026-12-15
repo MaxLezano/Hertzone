@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { DisconnectReason, RemoteParticipant, Room, RoomEvent, Track, type RemoteTrack } from 'livekit-client'
+import { DisconnectReason, RemoteParticipant, Room, RoomEvent, Track, type RemoteTrack, type RemoteTrackPublication } from 'livekit-client'
 import { startPingReporter } from './ping'
 import { RoomAudioRenderer, RoomContext } from '@livekit/components-react'
 import { matchesKeyboardEvent } from './pttKeys'
@@ -11,6 +11,7 @@ import { CHANNEL_COLUMNS, type Channel } from '@/features/channels/useChannels'
 import { supabase } from '@/shared/supabase'
 import { fetchLivekitToken } from './fetchLivekitToken'
 import { participantVolumes } from './participantVolumes'
+import { screenWatch } from './screenWatch'
 
 export type VoiceStatus = 'idle' | 'connecting' | 'connected' | 'reconnecting'
 
@@ -153,6 +154,7 @@ export function VoiceProvider({ children, onError, onNotice }: { children: React
     setListenOnly(false)
     setGrant({ silent: false, allowCamera: true, allowScreen: true })
     setTalkingState(false)
+    screenWatch.clear()
   }
 
   const join = useCallback(async (ch: Channel) => {
@@ -228,7 +230,10 @@ export function VoiceProvider({ children, onError, onNotice }: { children: React
         .on(RoomEvent.Reconnected, () => roomRef.current === r && setStatus('connected'))
         .on(RoomEvent.ParticipantConnected, () => sound('peerJoin'))
         .on(RoomEvent.ParticipantDisconnected, () => sound('peerLeave'))
-        .on(RoomEvent.TrackSubscribed, (track: RemoteTrack, _pub, participant: RemoteParticipant) => {
+        // Las pantallas ajenas no se reciben hasta tocar "Ver" (ver screenWatch.ts).
+        .on(RoomEvent.TrackPublished, (pub: RemoteTrackPublication) => screenWatch.gate(pub))
+        .on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub: RemoteTrackPublication, participant: RemoteParticipant) => {
+          screenWatch.gate(pub)
           if (track.kind === Track.Kind.Audio && track.source === Track.Source.Microphone) {
             participant.setVolume(participantVolumes.get(participant.identity))
           }
@@ -251,6 +256,7 @@ export function VoiceProvider({ children, onError, onNotice }: { children: React
         return
       }
       clearTimeout(timeout)
+      for (const rp of r.remoteParticipants.values()) rp.trackPublications.forEach((pub) => screenWatch.gate(pub))
       roomRef.current = r
       setRoom(r)
       setListenOnly(lo)

@@ -198,3 +198,9 @@
 
 @media (prefers-reduced-motion: reduce) { .soundboard-cool > span:first-child { animation: none; transform: none; } }
 :root[data-reduce-motion="true"] .soundboard-cool > span:first-child { animation: none; transform: none; }
+
+/* Pantalla ajena todavía sin ver (o conectando): no se recibe hasta tocar "Ver". */
+.tile.screen.screen-idle { background: var(--bg-2); }
+.tile.screen.screen-idle .tile-plate { opacity: 1; }
+.tile-watch { display: grid; place-items: center; gap: 0.6rem; padding: 0.75rem; text-align: center; color: var(--text-2); }
+.tile-watch-text { font-size: 0.85rem; font-weight: 600; }

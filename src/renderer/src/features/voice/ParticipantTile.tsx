@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { RemoteParticipant, Track, type Participant } from 'livekit-client'
+import { RemoteParticipant, RemoteTrackPublication, Track, type Participant } from 'livekit-client'
 import {
   VideoTrack,
   isTrackReference,
@@ -10,12 +10,13 @@ import {
   useParticipantAttributes,
   type TrackReferenceOrPlaceholder
 } from '@livekit/components-react'
-import { AudioLines, Expand, HeadphoneOff, MicOff, Minimize2, MonitorUp, Pin, Volume2 } from 'lucide-react'
+import { AudioLines, Expand, Eye, EyeOff, HeadphoneOff, MicOff, Minimize2, MonitorUp, Pin, Volume2 } from 'lucide-react'
 import { Avatar } from '@/shared/ui/Avatar'
 import { participantVolumes } from './participantVolumes'
 import { SIGNAL_LABEL, pingOf, signalLevel } from './ping'
 import { useRecentSound } from '@/features/soundboard/player'
 import { ScreenStats } from './ScreenStats'
+import { screenWatch, useWatchingScreen } from './screenWatch'
 
 type Props = {
   trackRef: TrackReferenceOrPlaceholder
@@ -124,7 +125,13 @@ export function ParticipantTile({ trackRef, focused, onToggleFocus, size = 'md' 
   const recentSound = useRecentSound(p.identity)
   const ref = useRef<HTMLDivElement>(null)
 
-  const hasVideo = isTrackReference(trackRef) && !trackRef.publication.isMuted
+  // Pantalla ajena: no se recibe hasta tocar "Ver" (screenWatch.ts).
+  const remoteScreen =
+    isScreen && isTrackReference(trackRef) && trackRef.publication instanceof RemoteTrackPublication ? trackRef.publication : null
+  const watching = useWatchingScreen(remoteScreen?.trackSid)
+  const gated = !!remoteScreen && !watching
+  const screenLoading = !!remoteScreen && watching && !remoteScreen.track
+  const hasVideo = isTrackReference(trackRef) && !trackRef.publication.isMuted && !gated && !screenLoading
   const name = p.name || p.identity
   const avatarSize = size === 'lg' ? 112 : size === 'sm' ? 48 : 80
 
@@ -147,11 +154,23 @@ export function ParticipantTile({ trackRef, focused, onToggleFocus, size = 'md' 
   return (
     <div
       ref={ref}
-      className={`tile ${isScreen ? 'screen' : ''} ${speaking && !isScreen ? 'speaking' : ''}`}
+      className={`tile ${isScreen ? 'screen' : ''} ${gated || screenLoading ? 'screen-idle' : ''} ${speaking && !isScreen ? 'speaking' : ''}`}
       onDoubleClick={canFullscreen ? toggleFullscreen : onToggleFocus}
     >
       {hasVideo ? (
         <VideoTrack trackRef={trackRef} />
+      ) : gated ? (
+        <div className="tile-watch">
+          {size !== 'sm' && <span className="tile-watch-text">{name} está compartiendo pantalla</span>}
+          <button className="btn primary sm" onClick={() => screenWatch.watch(remoteScreen!)} onDoubleClick={(e) => e.stopPropagation()}>
+            <Eye size={14} /> {size === 'sm' ? 'Ver' : 'Ver transmisión'}
+          </button>
+        </div>
+      ) : screenLoading ? (
+        <div className="tile-watch" role="status">
+          <span className="spinner" aria-hidden />
+          {size !== 'sm' && <span className="tile-watch-text">Conectando a la transmisión</span>}
+        </div>
       ) : (
         <div className="tile-avatar">
           <Avatar name={name} url={avatarOf(p)} size={avatarSize} />
@@ -174,6 +193,11 @@ export function ParticipantTile({ trackRef, focused, onToggleFocus, size = 'md' 
 
       <div className="tile-actions">
         {!isScreen && p instanceof RemoteParticipant && <VolumeControl participant={p} />}
+        {remoteScreen && watching && (
+          <button className="btn sm" onClick={() => screenWatch.stop(remoteScreen)}>
+            <EyeOff size={14} /> Dejar de ver
+          </button>
+        )}
         {onToggleFocus && (
           <button className="btn sm" onClick={onToggleFocus}>
             {focused ? <Minimize2 size={14} /> : <Pin size={14} />} {focused ? 'Cuadrícula' : 'Enfocar'}
